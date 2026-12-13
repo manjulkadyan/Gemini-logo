@@ -1,0 +1,227 @@
+package com.manjulkadyan.unmark.core
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/**
+ * Where the logo sits, in source-image pixels. [score] is the template correlation
+ * (-1..1), [gain] the fitted logo strength and [energyRatio] how much of the logo
+ * outline the fit explains (lower is more certain).
+ */
+data class Detection(
+    val x: Int,
+    val y: Int,
+    val size: Int,
+    val score: Float,
+    val gain: Float = 0f,
+    val energyRatio: Float = 1f,
+)
+
+/**
+ * Finds the visible sparkle logo. It first checks the fixed layouts Gemini uses for
+ * untouched downloads, then runs a multi-scale search over the lower-right part of
+ * the image so resized, cropped or re-compressed copies are still found.
+ */
+class WatermarkDetector(
+    private val knownLayoutMaxRatio: Float = 0.88f,
+    private val searchMaxRatio: Float = 0.70f,
+    private val searchMinScore: Float = 0.30f,
+) {
+
+    private data class Layout(val size: Int, val margin: Int)
+
+    fun detect(image: RgbImage): Detection? {
+        val w = image.width
+        val h = image.height
+        val gray = image.luminance()
+
+        // 1. Fixed layouts of untouched downloads, allowing a couple of pixels of drift.
+        var best: Detection? = null
+        for (layout in KNOWN_LAYOUTS) {
+            val x0 = w - layout.margin - layout.size
+            val y0 = h - layout.margin - layout.size
+            if (x0 < 0 || y0 < 0) continue
+            val t = AlphaTemplate.of(layout.size)
+            val candidates = ArrayList<Detection>()
+            for (y in max(0, y0 - 2)..min(h - layout.size, y0 + 2)) {
+                for (x in max(0, x0 - 2)..min(w - layout.size, x0 + 2)) {
+                    candidates.add(Detection(x, y, layout.size, ncc(gray, w, x, y, t, 1)))
+                }
+            }
+            val shortlist = candidates.sortedByDescending { it.score }.take(3) +
+                candidates.first { it.x == x0 && it.y == y0 }
+            for (c in shortlist.distinct()) {
+                val fitted = fit(gray, w, c)
+                if (fitted.gain >= MIN_GAIN && fitted.energyRatio < knownLayoutMaxRatio &&
+                    (best == null || fitted.energyRatio < best.energyRatio)
+                ) best = fitted
+            }
+        }
+        if (best != null && best.energyRatio < CONFIDENT_RATIO) return best
+
+        // 2. Resized or cropped copies: search the lower-right part at many scales.
+        val searched = search(gray, w, h)
+        if (searched != null && (best == null || searched.energyRatio < best.energyRatio)) best = searched
+        return best
+    }
+
+    private fun fit(gray: FloatArray, w: Int, d: Detection): Detection {
+        val f = AlphaUnblender.fitGain(gray, w, d.x, d.y, d.size)
+        return d.copy(gain = f.gain, energyRatio = f.energyRatio)
+    }
+
+    /**
+     * Search for edited copies. Uniform resizing keeps the logo's margin-to-size ratio,
+     * so every logo size is tried at those scaled layouts. Cropping keeps the original
+     * logo size but moves it, so the native sizes are scanned near the corner.
+     * Candidates are ranked by correlation and the strength fit makes the final call.
+     */
+    private fun search(gray: FloatArray, w: Int, h: Int): Detection? {
+        val top = ArrayList<Detection>()
+
+        val maxSize = min(MAX_LOGO, min(w, h) / 3)
+        for (size in MIN_LOGO..maxSize) {
+            val t = AlphaTemplate.of(size)
+            val stride = if (size >= 40) 2 else 1
+            for (ratio in MARGIN_RATIOS) {
+                val margin = (size * ratio).roundToInt()
+                val x0 = w - margin - size
+                val y0 = h - margin - size
+                if (x0 < 0 || y0 < 0) continue
+                var local: Detection? = null
+                for (y in max(0, y0 - 2)..min(h - size, y0 + 2)) {
+                    for (x in max(0, x0 - 2)..min(w - size, x0 + 2)) {
+                        val score = ncc(gray, w, x, y, t, stride)
+                        if (local == null || score > local.score) local = Detection(x, y, size, score)
+                    }
+                }
+                local?.let { keepTop(top, it) }
+            }
+        }
+
+        for (size in NATIVE_SIZES) {
+            if (size > w || size > h) continue
+            val t = AlphaTemplate.of(size)
+            val reach = min(CROP_REACH * size / 48, min(w, h) / 2)
+            var y = max(0, h - size - reach)
+            while (y <= h - size) {
+                var x = max(0, w - size - reach)
+                while (x <= w - size) {
+                    val score = ncc(gray, w, x, y, t, 2)
+                    if (score > 0.15f) keepTop(top, Detection(x, y, size, score))
+                    x += 2
+                }
+                y += 2
+            }
+        }
+
+        var best: Detection? = null
+        for (c in top) {
+            if (c.score < searchMinScore) continue
+            for (cand in refineTop(gray, w, h, c.x, c.y, c.size, posRadius = 2, sizeRadius = 1)) {
+                val fitted = fit(gray, w, cand)
+                if (fitted.gain < MIN_GAIN || fitted.energyRatio >= searchMaxRatio) continue
+                if (best == null || fitted.energyRatio < best.energyRatio) best = fitted
+            }
+        }
+        return best
+    }
+
+    private fun keepTop(top: ArrayList<Detection>, d: Detection) {
+        // Merge with an overlapping candidate instead of keeping near-duplicates.
+        val i = top.indexOfFirst { overlaps(it, d) }
+        if (i >= 0) {
+            if (top[i].score < d.score) top[i] = d
+            return
+        }
+        if (top.size < TOP_K) {
+            top.add(d)
+        } else {
+            val worst = top.indices.minBy { top[it].score }
+            if (top[worst].score < d.score) top[worst] = d
+        }
+    }
+
+    private fun overlaps(a: Detection, b: Detection): Boolean {
+        val ix = min(a.x + a.size, b.x + b.size) - max(a.x, b.x)
+        val iy = min(a.y + a.size, b.y + b.size) - max(a.y, b.y)
+        return ix > 0 && iy > 0 && ix * iy > 0.3f * min(a.size * a.size, b.size * b.size)
+    }
+
+    /** Exhaustive local search around a candidate at stride 1. */
+    private fun refine(
+        gray: FloatArray, w: Int, h: Int, x0: Int, y0: Int, size0: Int, posRadius: Int, sizeRadius: Int,
+    ): Detection? {
+        var best: Detection? = null
+        for (size in (size0 - sizeRadius)..(size0 + sizeRadius)) {
+            if (size < 8 || size > w || size > h) continue
+            val t = AlphaTemplate.of(size)
+            for (y in max(0, y0 - posRadius)..min(h - size, y0 + posRadius)) {
+                for (x in max(0, x0 - posRadius)..min(w - size, x0 + posRadius)) {
+                    val score = ncc(gray, w, x, y, t, 1)
+                    if (best == null || score > best.score) best = Detection(x, y, size, score)
+                }
+            }
+        }
+        return best
+    }
+
+    private fun refineTop(
+        gray: FloatArray, w: Int, h: Int, x0: Int, y0: Int, size0: Int, posRadius: Int, sizeRadius: Int,
+    ): List<Detection> {
+        val perSize = ArrayList<Detection>()
+        for (size in (size0 - sizeRadius)..(size0 + sizeRadius)) {
+            refine(gray, w, h, x0, y0, size, posRadius, 0)?.let(perSize::add)
+        }
+        return perSize
+    }
+
+    companion object {
+        /** Logo layouts seen in untouched Gemini downloads: (logo size, right/bottom margin). */
+        private val KNOWN_LAYOUTS = listOf(
+            Layout(48, 32), Layout(96, 64), Layout(96, 192), Layout(48, 96),
+            Layout(36, 96), Layout(48, 89), Layout(46, 32),
+        )
+        /** A known-layout fit this good is accepted without running the slower search. */
+        private const val CONFIDENT_RATIO = 0.5f
+        private const val MIN_GAIN = 0.15f
+        private const val MIN_LOGO = 16
+        private const val MAX_LOGO = 260
+        /** Right/bottom margin divided by logo size for each known layout. */
+        private val MARGIN_RATIOS = floatArrayOf(2f / 3f, 2f, 89f / 48f, 82f / 42f)
+        /** Logo sizes of untouched downloads, scanned when an image was only cropped. */
+        private val NATIVE_SIZES = intArrayOf(48, 96)
+        /** How far from the corner (px, for a 48 px logo) a cropped logo may sit. */
+        private const val CROP_REACH = 200
+        private const val TOP_K = 24
+
+        internal fun ncc(gray: FloatArray, w: Int, x: Int, y: Int, t: AlphaTemplate, stride: Int): Float {
+            val size = t.size
+            val tc = t.centred
+            var st = 0.0; var sp = 0.0; var stt = 0.0; var spp = 0.0; var stp = 0.0
+            var n = 0
+            var ty = 0
+            while (ty < size) {
+                val row = (y + ty) * w + x
+                val trow = ty * size
+                var tx = 0
+                while (tx < size) {
+                    val a = tc[trow + tx].toDouble()
+                    val p = gray[row + tx].toDouble()
+                    st += a; sp += p; stt += a * a; spp += p * p; stp += a * p
+                    n++
+                    tx += stride
+                }
+                ty += stride
+            }
+            val cov = stp - st * sp / n
+            val vt = stt - st * st / n
+            val vp = spp - sp * sp / n
+            if (vt <= 1e-9 || vp <= 1e-3) return 0f
+            return (cov / sqrt(vt * vp)).toFloat()
+        }
+    }
+}
+
