@@ -2,4 +2,6 @@
     <color name="ic_launcher_background">#FF767676</color>
     <color name="ground_light">#FFF2F2F1</color>
     <color name="ground_dark">#FF1A1A1A</color>
+    <color name="splash_ground">#FFF2F2F1</color>
+    <color name="splash_ink">#FF171717</color>
 </resources>

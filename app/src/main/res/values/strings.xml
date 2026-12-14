@@ -228,5 +228,11 @@
     <string name="pro_row_body">No ads and no daily limit. From %1$s a month.</string>
     <string name="pro_active">Pro is active. No ads and no daily limit.</string>
     <string name="restore_purchase">Restore purchase</string>
+    <string name="about">About</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="terms_of_service">Terms of Service</string>
+    <string name="delete_your_data">Delete your data</string>
+    <string name="open_source_licenses">Open-source licenses</string>
+    <string name="no_browser">No app on this phone can open web pages.</string>
     <string name="version">Version %s</string>
 </resources>
