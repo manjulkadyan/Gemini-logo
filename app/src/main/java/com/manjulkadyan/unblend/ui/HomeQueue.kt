@@ -51,7 +51,7 @@ fun HomeScreen(vm: MainViewModel, onPick: () -> Unit) {
             navigation = {
                 // Lockup from the logo board: 24 dp mark, 8 dp gap, name in SemiBold.
                 Spacer(Modifier.width(Space.m))
-                Icon(painterResource(R.drawable.ic_logo), null, tint = c.ink, modifier = Modifier.size(Size.icon))
+                UnblendMark(Modifier.size(Size.icon))
                 Spacer(Modifier.width(Space.xs))
             },
             actions = { UbIconButton(R.drawable.ic_settings, stringResource(R.string.settings), vm::openSettings) },

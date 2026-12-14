@@ -1,7 +1,11 @@
 <resources>
-    <color name="ic_launcher_background">#FF767676</color>
+    <color name="ic_launcher_background">#FFFFFFFF</color>
     <color name="ground_light">#FFF2F2F1</color>
     <color name="ground_dark">#FF1A1A1A</color>
     <color name="splash_ground">#FFF2F2F1</color>
     <color name="splash_ink">#FF171717</color>
+    <!-- The colour mark: red is the AI mark still blended in, blue is the pixels restored. -->
+    <color name="mark_disc">#FFB0102C</color>
+    <color name="mark_squares">#FF0A58A8</color>
+    <color name="mark_line">#FF171717</color>
 </resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon layer: the Unblend mark in one solid colour. The launcher tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.2083"
+        android:scaleY="1.2083"
+        android:translateX="25"
+        android:translateY="25">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M22 6.11A18 18 0 0 0 22 41.89ZM26 7h4v4h-4zM26 13h4v4h-4zM26 19h4v4h-4zM26 25h4v4h-4zM26 31h4v4h-4zM26 37h4v4h-4zM32 13h4v4h-4zM32 19h4v4h-4zM32 25h4v4h-4zM32 31h4v4h-4zM38 19h4v4h-4zM38 25h4v4h-4zM23.25 1h1.5v46h-1.5z" />
+    </group>
+</vector>

@@ -40,6 +40,10 @@ data class UnblendColors(
     val scrim: Color,
     val checkerA: Color,
     val checkerB: Color,
+    /** The two-colour logo: red half disc (still blended), blue squares (pixels back), ink line. */
+    val logoDisc: Color,
+    val logoSquares: Color,
+    val logoLine: Color,
     val isDark: Boolean,
 )
 
@@ -61,6 +65,9 @@ val LightColors = UnblendColors(
     scrim = Color(0x7A000000),
     checkerA = Color(0xFFFFFFFF),
     checkerB = Color(0xFFCCCCCC),
+    logoDisc = Color(0xFFB0102C),
+    logoSquares = Color(0xFF0A58A8),
+    logoLine = Color(0xFF171717),
     isDark = false,
 )
 
@@ -82,6 +89,9 @@ val DarkColors = UnblendColors(
     scrim = Color(0xA3000000),
     checkerA = Color(0xFF4A4A4A),
     checkerB = Color(0xFF333333),
+    logoDisc = Color(0xFFFF6B81),
+    logoSquares = Color(0xFF7AB4F0),
+    logoLine = Color(0xFFEDEDED),
     isDark = true,
 )
 

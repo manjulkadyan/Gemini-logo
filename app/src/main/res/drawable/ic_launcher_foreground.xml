@@ -1,25 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Unblend mark from the design: a solid half disc (the image), a hairline (the blend)
-     and a dot grid that fades out (pixels put back). 58 dp of the 108 dp layer,
-     centred inside the 66 dp safe zone. -->
+<!-- The Unblend mark in colour: red half disc (still blended), blue squares (pixels back), ink line. 48 grid scaled to 58 dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:translateX="25"
-        android:translateY="25"
         android:scaleX="1.2083"
-        android:scaleY="1.2083">
+        android:scaleY="1.2083"
+        android:translateX="25"
+        android:translateY="25">
         <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M22,6.11 A18,18 0 0,0 22,41.89 Z" />
+            android:fillColor="@color/mark_disc"
+            android:pathData="M22 6.11A18 18 0 0 0 22 41.89Z" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M26,7h4v4h-4z M26,13h4v4h-4z M26,19h4v4h-4z M26,25h4v4h-4z M26,31h4v4h-4z M26,37h4v4h-4z M32,13h4v4h-4z M32,19h4v4h-4z M32,25h4v4h-4z M32,31h4v4h-4z M38,19h4v4h-4z M38,25h4v4h-4z" />
+            android:fillColor="@color/mark_squares"
+            android:pathData="M26 7h4v4h-4zM26 13h4v4h-4zM26 19h4v4h-4zM26 25h4v4h-4zM26 31h4v4h-4zM26 37h4v4h-4zM32 13h4v4h-4zM32 19h4v4h-4zM32 25h4v4h-4zM32 31h4v4h-4zM38 19h4v4h-4zM38 25h4v4h-4z" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M23.25,1h1.5v46h-1.5z" />
+            android:fillColor="@color/mark_line"
+            android:pathData="M23.25 1h1.5v46h-1.5z" />
     </group>
 </vector>
