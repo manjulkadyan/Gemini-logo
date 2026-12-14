@@ -1,0 +1,228 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Home",
+      "is_interactive": true
+    },
+    {
+      "file": "Queue.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Image list",
+      "is_interactive": true
+    },
+    {
+      "file": "Editor.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Mark found",
+      "is_interactive": true
+    },
+    {
+      "file": "NoMark.dc.html",
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "No mark found",
+      "is_interactive": true
+    },
+    {
+      "file": "Brush.dc.html",
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Brush a mark",
+      "is_interactive": true
+    },
+    {
+      "file": "Compare.dc.html",
+      "x": 0,
+      "y": 1364,
+      "w": 390,
+      "h": 844,
+      "title": "Before and after",
+      "is_interactive": true
+    },
+    {
+      "file": "Changes.dc.html",
+      "x": 470,
+      "y": 1364,
+      "w": 390,
+      "h": 844,
+      "title": "Show changes",
+      "is_interactive": true
+    },
+    {
+      "file": "SaveSheet.dc.html",
+      "x": 940,
+      "y": 1364,
+      "w": 390,
+      "h": 844,
+      "title": "Save a copy",
+      "is_interactive": true
+    },
+    {
+      "file": "Progress.dc.html",
+      "x": 1410,
+      "y": 1364,
+      "w": 390,
+      "h": 844,
+      "title": "Removing",
+      "is_interactive": true
+    },
+    {
+      "file": "Result.dc.html",
+      "x": 1880,
+      "y": 1364,
+      "w": 390,
+      "h": 844,
+      "title": "Results",
+      "is_interactive": true
+    },
+    {
+      "file": "Saved.dc.html",
+      "x": 2350,
+      "y": 1364,
+      "w": 390,
+      "h": 844,
+      "title": "Saved"
+    },
+    {
+      "file": "SaveFailed.dc.html",
+      "x": 2820,
+      "y": 1364,
+      "w": 390,
+      "h": 844,
+      "title": "Save failed"
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 0,
+      "y": 2728,
+      "w": 390,
+      "h": 844,
+      "title": "Settings",
+      "is_interactive": true
+    },
+    {
+      "file": "FreeLimit.dc.html",
+      "x": 470,
+      "y": 2728,
+      "w": 390,
+      "h": 844,
+      "title": "Free saves used",
+      "is_interactive": true
+    },
+    {
+      "file": "EditorDark.dc.html",
+      "x": 0,
+      "y": 4092,
+      "w": 390,
+      "h": 844,
+      "title": "Mark found, dark",
+      "is_interactive": true
+    },
+    {
+      "file": "CompareDark.dc.html",
+      "x": 470,
+      "y": 4092,
+      "w": 390,
+      "h": 844,
+      "title": "Before and after, dark",
+      "is_interactive": true
+    },
+    {
+      "file": "Logo.dc.html",
+      "x": 1280,
+      "y": 5456,
+      "w": 1200,
+      "h": 800,
+      "title": "Logo"
+    },
+    {
+      "file": "AppIcon.dc.html",
+      "x": 2560,
+      "y": 5456,
+      "w": 1200,
+      "h": 760,
+      "title": "App icon"
+    },
+    {
+      "file": "LogoRed.dc.html",
+      "x": 3840,
+      "y": 5456,
+      "w": 1200,
+      "h": 560,
+      "title": "Colour alternative"
+    },
+    {
+      "file": "LogoConcepts.dc.html",
+      "x": 0,
+      "y": 5456,
+      "w": 1200,
+      "h": 760,
+      "title": "Concepts"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "pick",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 2270,
+      "text": "Pick and check",
+      "kind": "title1"
+    },
+    {
+      "id": "remove",
+      "x": 0,
+      "y": 1064,
+      "w": 240,
+      "maxW": 3210,
+      "text": "Remove, compare, save",
+      "kind": "title1"
+    },
+    {
+      "id": "settings",
+      "x": 0,
+      "y": 2428,
+      "w": 240,
+      "maxW": 1240,
+      "text": "Settings and free limit",
+      "kind": "title1"
+    },
+    {
+      "id": "dark",
+      "x": 0,
+      "y": 3792,
+      "w": 240,
+      "maxW": 1240,
+      "text": "Dark theme",
+      "kind": "title1"
+    },
+    {
+      "id": "logo",
+      "x": 0,
+      "y": 5156,
+      "w": 240,
+      "maxW": 5040,
+      "text": "Logo and app icon",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}
