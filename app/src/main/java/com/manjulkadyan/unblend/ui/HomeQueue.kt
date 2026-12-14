@@ -48,25 +48,35 @@ fun HomeScreen(vm: MainViewModel, onPick: () -> Unit) {
     Column(Modifier.fillMaxSize().background(c.ground)) {
         AppBar(
             title = stringResource(R.string.app_name),
+            navigation = {
+                // Lockup from the logo board: 24 dp mark, 8 dp gap, name in SemiBold.
+                Spacer(Modifier.width(Space.m))
+                Icon(painterResource(R.drawable.ic_logo), null, tint = c.ink, modifier = Modifier.size(Size.icon))
+                Spacer(Modifier.width(Space.xs))
+            },
             actions = { UbIconButton(R.drawable.ic_settings, stringResource(R.string.settings), vm::openSettings) },
         )
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                .padding(horizontal = Space.xl, vertical = Space.xxl),
+                .padding(start = Space.l, end = Space.l, top = Space.huge, bottom = Space.xl),
         ) {
             Text(stringResource(R.string.home_title), style = Ub.type.titleLg, color = c.ink)
             Spacer(Modifier.height(Space.m))
             Text(stringResource(R.string.home_body), style = Ub.type.body, color = c.inkMuted)
-            Spacer(Modifier.height(Space.xl))
+            Spacer(Modifier.height(Space.xxl))
             PrimaryButton(stringResource(R.string.choose_images), onPick, Modifier.fillMaxWidth(), icon = R.drawable.ic_image)
             Spacer(Modifier.height(Space.m))
             Text(stringResource(R.string.home_share_hint), style = Ub.type.bodySm, color = c.inkMuted)
             Spacer(Modifier.height(Space.xxl))
-            Hairline()
-            Spacer(Modifier.height(Space.l))
             Text(stringResource(R.string.home_list_hint), style = Ub.type.bodySm, color = c.inkMuted)
             Spacer(Modifier.height(Space.s))
-            repeat(3) { SkeletonRow() }
+            Column(Modifier.fillMaxWidth().background(c.surface)) {
+                Hairline()
+                listOf(0.70f to 0.45f, 0.55f to 0.38f, 0.62f to 0.50f).forEach { (a, b) ->
+                    SkeletonRow(a, b)
+                    Hairline()
+                }
+            }
         }
     }
 }
