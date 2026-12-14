@@ -63,13 +63,19 @@ class WatermarkDetector(
 
     private data class Layout(val size: Int, val margin: Int)
 
-    fun detect(image: RgbImage): Detection? {
+    fun detect(image: RgbImage): Detection? = detectAll(image, 1).firstOrNull()
+
+    /**
+     * Every distinct place the logo may be, most likely first, at most [limit]. The first
+     * entry is what [detect] returns. Candidates that overlap a likelier one are dropped.
+     */
+    fun detectAll(image: RgbImage, limit: Int = MAX_CANDIDATES): List<Detection> {
         val w = image.width
         val h = image.height
         val gray = image.luminance()
 
         // 1. Fixed layouts of untouched downloads, allowing a couple of pixels of drift.
-        var best: Detection? = null
+        val known = ArrayList<Detection>()
         for (layout in KNOWN_LAYOUTS) {
             val x0 = w - layout.margin - layout.size
             val y0 = h - layout.margin - layout.size
@@ -85,17 +91,28 @@ class WatermarkDetector(
                 candidates.first { it.x == x0 && it.y == y0 }
             for (c in shortlist.distinct()) {
                 val fitted = fit(gray, w, c.copy(match = Detection.Match.ORIGINAL))
-                if (fitted.gain >= MIN_GAIN && fitted.energyRatio < knownLayoutMaxRatio &&
-                    (best == null || fitted.energyRatio < best.energyRatio)
-                ) best = fitted
+                if (fitted.gain >= MIN_GAIN && fitted.energyRatio < knownLayoutMaxRatio) known.add(fitted)
             }
         }
-        if (best != null && best.energyRatio < CONFIDENT_RATIO) return refineVariant(gray, w, h, best)
+        // Stable sort: on equal fits the earlier layout wins, as it always has.
+        val pool = ArrayList(known.sortedBy { it.energyRatio })
+        val confident = pool.firstOrNull()?.let { it.energyRatio < CONFIDENT_RATIO } == true
 
         // 2. Resized or cropped copies: search the lower-right part at many scales.
-        val searched = search(gray, w, h)
-        if (searched != null && (best == null || searched.energyRatio < best.energyRatio)) best = searched
-        return best?.let { refineVariant(gray, w, h, it) }
+        // Skipped when an untouched layout already fits this well.
+        if (!confident) {
+            pool.addAll(search(gray, w, h))
+            // A searched fit replaces a known one only when strictly better.
+            val sorted = pool.sortedBy { it.energyRatio }
+            pool.clear(); pool.addAll(sorted)
+        }
+
+        val picked = ArrayList<Detection>()
+        for (d in pool) {
+            if (picked.size >= limit) break
+            if (picked.none { overlaps(it, d) }) picked.add(d)
+        }
+        return picked.map { refineVariant(gray, w, h, it) }
     }
 
     /** Tries the newer logo render at and around the winning spot; keeps whichever fits better. */
@@ -125,8 +142,9 @@ class WatermarkDetector(
      * so every logo size is tried at those scaled layouts. Cropping keeps the original
      * logo size but moves it, so the native sizes are scanned near the corner.
      * Candidates are ranked by correlation and the strength fit makes the final call.
+     * Returns every fit that passes, best first.
      */
-    private fun search(gray: FloatArray, w: Int, h: Int): Detection? {
+    private fun search(gray: FloatArray, w: Int, h: Int): List<Detection> {
         val top = ArrayList<Detection>()
 
         val maxSize = min(MAX_LOGO, min(w, h) / 3)
@@ -165,7 +183,7 @@ class WatermarkDetector(
             }
         }
 
-        var best: Detection? = null
+        val passing = ArrayList<Detection>()
         for (c in top) {
             if (c.score < searchMinScore) continue
             for (cand in refineTop(gray, w, h, c.x, c.y, c.size, posRadius = 2, sizeRadius = 1)) {
@@ -175,10 +193,11 @@ class WatermarkDetector(
                 } else c.match
                 val fitted = fit(gray, w, cand.copy(match = match))
                 if (fitted.gain < MIN_GAIN || fitted.energyRatio >= searchMaxRatio) continue
-                if (best == null || fitted.energyRatio < best.energyRatio) best = fitted
+                passing.add(fitted)
             }
         }
-        return best
+        // Stable: among equal fits the first found stays first, as before.
+        return passing.sortedBy { it.energyRatio }
     }
 
     private fun keepTop(top: ArrayList<Detection>, d: Detection) {
@@ -250,6 +269,8 @@ class WatermarkDetector(
         /** How far from the corner (px, for a 48 px logo) a cropped logo may sit. */
         private const val CROP_REACH = 200
         private const val TOP_K = 24
+        /** Places offered to the person when the first guess is wrong. */
+        const val MAX_CANDIDATES = 4
 
         internal fun ncc(gray: FloatArray, w: Int, x: Int, y: Int, t: AlphaTemplate, stride: Int): Float {
             val size = t.size
