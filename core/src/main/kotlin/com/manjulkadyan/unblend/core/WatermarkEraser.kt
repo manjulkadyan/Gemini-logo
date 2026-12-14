@@ -1,0 +1,117 @@
+package com.manjulkadyan.unblend.core
+
+import kotlin.math.max
+import kotlin.math.min
+
+/** A rectangle in image pixels. */
+data class Region(val x: Int, val y: Int, val width: Int, val height: Int) {
+    val right: Int get() = x + width
+    val bottom: Int get() = y + height
+}
+
+/**
+ * Result of removing a mark. [filled] marks, inside [region], the pixels that were
+ * estimated by inpainting; every other changed pixel was restored exactly.
+ */
+class Removal(
+    val image: RgbImage,
+    val changedPixels: Int,
+    val filledPixels: Int,
+    val region: Region,
+    val filled: BooleanArray,
+) {
+    enum class Method { EXACT, PARTLY_ESTIMATED, ESTIMATED }
+
+    val method: Method
+        get() = when {
+            filledPixels == 0 -> Method.EXACT
+            filledPixels >= changedPixels -> Method.ESTIMATED
+            else -> Method.PARTLY_ESTIMATED
+        }
+}
+
+/**
+ * Entry point used by the app. Detection and removal are separate so a person can
+ * check what was found before anything changes. Invisible SynthID marks and C2PA
+ * metadata are deliberately left alone.
+ */
+class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetector()) {
+
+    fun detect(image: RgbImage): Detection? = detector.detect(image)
+
+    /**
+     * Detects a static logo across video frames. Averaging the frames keeps the logo
+     * sharp while moving content washes out, so weak marks become easy to find.
+     */
+    fun detectInFrames(frames: List<RgbImage>): Detection? {
+        require(frames.isNotEmpty()) { "No frames" }
+        val w = frames[0].width
+        val h = frames[0].height
+        val usable = frames.filter { it.width == w && it.height == h }
+        val n = usable.size
+        val r = IntArray(w * h); val g = IntArray(w * h); val b = IntArray(w * h)
+        for (f in usable) for (i in f.pixels.indices) {
+            val p = f.pixels[i]
+            r[i] += (p shr 16) and 0xFF; g[i] += (p shr 8) and 0xFF; b[i] += p and 0xFF
+        }
+        val mean = IntArray(w * h) { RgbImage.argb(255, r[it] / n, g[it] / n, b[it] / n) }
+        return detector.detect(RgbImage(w, h, mean))
+    }
+
+    /**
+     * Removes a detected logo. Untouched downloads and plain crops are restored exactly.
+     * For resized copies the resampled outline cannot be inverted, so that thin band is
+     * filled by estimate and counted as such.
+     */
+    fun remove(source: RgbImage, d: Detection): Removal {
+        val out = source.copy()
+        val changed = AlphaUnblender.apply(out, d, d.gain)
+        val region = Region(d.x, d.y, d.size, d.size)
+        val filled = BooleanArray(d.size * d.size)
+        var filledCount = 0
+        if (d.match == Detection.Match.RESIZED) {
+            val t = AlphaTemplate.of(d.size, d.variant)
+            val edges = AlphaUnblender.edgeWeights(t)
+            val peak = edges.maxOrNull() ?: 0f
+            val mask = BooleanArray(out.pixels.size)
+            for (ty in 0 until d.size) for (tx in 0 until d.size) {
+                val i = ty * d.size + tx
+                // Steep alpha edges are where a resampled logo leaves a halo.
+                val edgeHere = maxOf(edges[i], if (tx > 0) edges[i - 1] else 0f, if (ty > 0) edges[i - d.size] else 0f)
+                if (AlphaUnblender.touches(t.alpha[i], d.gain) && edgeHere >= EDGE_SHARE * peak) {
+                    filled[i] = true
+                    mask[(d.y + ty) * out.width + d.x + tx] = true
+                    filledCount++
+                }
+            }
+            if (filledCount > 0) Inpainter.inpaint(out, mask)
+        }
+        return Removal(out, changed, filledCount, region, filled)
+    }
+
+    /** Fills the brushed [mask] from surrounding pixels. Everything changed is an estimate. */
+    fun eraseMask(source: RgbImage, mask: BooleanArray): Removal {
+        val out = source.copy()
+        var minX = source.width; var minY = source.height; var maxX = -1; var maxY = -1
+        var count = 0
+        for (y in 0 until source.height) for (x in 0 until source.width) if (mask[y * source.width + x]) {
+            count++
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+        }
+        if (count == 0) return Removal(out, 0, 0, Region(0, 0, 0, 0), BooleanArray(0))
+        Inpainter.inpaint(out, mask)
+        val region = Region(minX, minY, maxX - minX + 1, maxY - minY + 1)
+        val filled = BooleanArray(region.width * region.height) { i ->
+            mask[(region.y + i / region.width) * source.width + region.x + i % region.width]
+        }
+        return Removal(out, count, count, region, filled)
+    }
+
+    /** Detect and remove in one go. Returns null when no logo was found. */
+    fun autoClean(source: RgbImage): Removal? = detect(source)?.let { remove(source, it) }
+
+    private companion object {
+        /** Share of the steepest outline gradient above which a pixel is re-estimated. */
+        const val EDGE_SHARE = 0.35f
+    }
+}

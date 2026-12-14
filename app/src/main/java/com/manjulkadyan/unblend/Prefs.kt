@@ -1,0 +1,63 @@
+package com.manjulkadyan.unblend
+
+import android.content.Context
+import com.manjulkadyan.unblend.ui.ThemeMode
+import java.time.LocalDate
+
+enum class FormatPref { SAME, JPEG, PNG }
+enum class NamePref { SUFFIX, SAME }
+
+/** Small settings store. Free saves reset at local midnight. */
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("unblend", Context.MODE_PRIVATE)
+
+    var theme: ThemeMode
+        get() = runCatching { ThemeMode.valueOf(sp.getString("theme", null)!!) }.getOrDefault(ThemeMode.SYSTEM)
+        set(v) = sp.edit().putString("theme", v.name).apply()
+
+    var format: FormatPref
+        get() = runCatching { FormatPref.valueOf(sp.getString("format", null)!!) }.getOrDefault(FormatPref.SAME)
+        set(v) = sp.edit().putString("format", v.name).apply()
+
+    var naming: NamePref
+        get() = runCatching { NamePref.valueOf(sp.getString("naming", null)!!) }.getOrDefault(NamePref.SUFFIX)
+        set(v) = sp.edit().putString("naming", v.name).apply()
+
+    var pro: Boolean
+        get() = sp.getBoolean("pro", false)
+        set(v) = sp.edit().putBoolean("pro", v).apply()
+
+    /** True once a copy was saved, so the provenance note has been read at least once. */
+    var hasSaved: Boolean
+        get() = sp.getBoolean("has_saved", false)
+        set(v) = sp.edit().putBoolean("has_saved", v).apply()
+
+    fun savesLeftToday(): Int {
+        if (pro) return Int.MAX_VALUE
+        val today = LocalDate.now().toString()
+        if (sp.getString("saves_day", null) != today) return FREE_SAVES_PER_DAY + 0
+        return (FREE_SAVES_PER_DAY + sp.getInt("saves_bonus", 0) - sp.getInt("saves_used", 0)).coerceAtLeast(0)
+    }
+
+    fun countSave() {
+        if (pro) return
+        rollDay()
+        sp.edit().putInt("saves_used", sp.getInt("saves_used", 0) + 1).apply()
+    }
+
+    fun grantBonusSave() {
+        rollDay()
+        sp.edit().putInt("saves_bonus", sp.getInt("saves_bonus", 0) + 1).apply()
+    }
+
+    private fun rollDay() {
+        val today = LocalDate.now().toString()
+        if (sp.getString("saves_day", null) != today) {
+            sp.edit().putString("saves_day", today).putInt("saves_used", 0).putInt("saves_bonus", 0).apply()
+        }
+    }
+
+    companion object {
+        const val FREE_SAVES_PER_DAY = 3
+    }
+}

@@ -1,0 +1,179 @@
+package com.manjulkadyan.unblend.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.manjulkadyan.unblend.FormatPref
+import com.manjulkadyan.unblend.ImageIo
+import com.manjulkadyan.unblend.Kind
+import com.manjulkadyan.unblend.MainViewModel
+import com.manjulkadyan.unblend.R
+import com.manjulkadyan.unblend.SaveRequest
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UbSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val c = Ub.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet),
+        containerColor = c.surface,
+        contentColor = c.ink,
+        scrimColor = c.scrim,
+        tonalElevation = 0.dp,
+        dragHandle = {
+            Box(Modifier.padding(top = Space.s, bottom = Space.xs).size(32.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(c.line))
+        },
+    ) {
+        Column(Modifier.navigationBarsPadding().padding(start = Space.xl, end = Space.xl, top = Space.m, bottom = Space.l)) {
+            content()
+        }
+    }
+}
+
+@Composable
+fun RadioRow(title: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+    val c = Ub.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(
+            selected = selected, onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = c.ink, unselectedColor = c.lineStrong),
+        )
+        Spacer(Modifier.width(Space.m))
+        Column {
+            Text(title, style = Ub.type.bodyStrong, color = c.ink)
+            if (detail != null) Text(detail, style = Ub.type.bodySm, color = c.inkMuted)
+        }
+    }
+}
+
+@Composable
+fun SaveSheet(vm: MainViewModel, req: SaveRequest) {
+    val c = Ub.colors
+    val items = req.ids.mapNotNull { vm.item(it) }
+    if (items.isEmpty()) return
+    var format by remember(req) { mutableStateOf(req.format) }
+    val single = items.singleOrNull()
+    UbSheet(vm::dismissSaveSheet) {
+        Text(
+            if (single != null) stringResource(R.string.save_a_copy)
+            else pluralStringResource(R.plurals.save_copies, items.size, items.size),
+            style = Ub.type.title, color = c.ink,
+        )
+        Spacer(Modifier.height(Space.s))
+        Text(
+            if (single != null) stringResource(R.string.save_sheet_body_one, middleEllipsis(single.name, 28))
+            else stringResource(R.string.save_sheet_body_many),
+            style = Ub.type.body, color = c.inkMuted,
+        )
+        Spacer(Modifier.height(Space.l))
+        Text(stringResource(R.string.format), style = Ub.type.caption, color = c.inkMuted)
+        when {
+            single != null && single.kind == Kind.VIDEO -> {
+                RadioRow(stringResource(R.string.format_mp4), stringResource(R.string.format_detail, single.width, single.height, bytesLabel(single.bytes)), true) {}
+            }
+            single != null -> {
+                val sameIsJpeg = single.isJpeg
+                val sameFmt = if (sameIsJpeg) FormatPref.JPEG else FormatPref.PNG
+                val otherFmt = if (sameIsJpeg) FormatPref.PNG else FormatPref.JPEG
+                val sameSelected = format == FormatPref.SAME || format == sameFmt
+                val sameBytes = ImageIo.estimateBytes(single.width, single.height, sameIsJpeg, single.bytes, single.mime in setOf("image/jpeg", "image/png"))
+                val otherBytes = ImageIo.estimateBytes(single.width, single.height, !sameIsJpeg, single.bytes, false)
+                RadioRow(
+                    stringResource(if (sameIsJpeg) R.string.format_jpeg_same else R.string.format_png_same),
+                    stringResource(R.string.format_detail, single.width, single.height, bytesLabel(sameBytes)),
+                    sameSelected,
+                ) { format = FormatPref.SAME }
+                RadioRow(
+                    stringResource(if (sameIsJpeg) R.string.format_png_lossless else R.string.format_jpeg_smaller),
+                    stringResource(R.string.format_detail, single.width, single.height, bytesLabel(otherBytes)),
+                    !sameSelected,
+                ) { format = otherFmt }
+            }
+            else -> {
+                RadioRow(stringResource(R.string.format_same_each), stringResource(R.string.format_same_each_detail), format != FormatPref.JPEG) { format = FormatPref.SAME }
+                RadioRow(stringResource(R.string.format_jpeg_all), stringResource(R.string.format_jpeg_all_detail), format == FormatPref.JPEG) { format = FormatPref.JPEG }
+            }
+        }
+        if (!vm.hasSaved) {
+            Spacer(Modifier.height(Space.m))
+            ProvenanceNote()
+        }
+        Spacer(Modifier.height(Space.xl))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            SecondaryButton(stringResource(R.string.cancel), vm::dismissSaveSheet, Modifier.weight(1f))
+            PrimaryButton(
+                if (single != null) stringResource(R.string.save_copy) else pluralStringResource(R.plurals.save_copies, items.size, items.size),
+                { vm.confirmSave(req.copy(format = format)) }, Modifier.weight(1f), icon = R.drawable.ic_save,
+            )
+        }
+    }
+}
+
+@Composable
+fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
+    val c = Ub.colors
+    val price = stringResource(R.string.pro_price)
+    UbSheet(vm::dismissFreeLimit) {
+        Text(stringResource(R.string.free_used_title), style = Ub.type.title, color = c.ink)
+        Spacer(Modifier.height(Space.s))
+        Text(pluralStringResource(R.plurals.free_used_body, req.ids.size, req.ids.size), style = Ub.type.body, color = c.inkMuted)
+        Spacer(Modifier.height(Space.xl))
+        PrimaryButton(stringResource(R.string.unlock_pro_for, price), vm::unlockPro, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
+        Spacer(Modifier.height(Space.s))
+        Text(stringResource(R.string.pro_terms), style = Ub.type.bodySm, color = c.inkMuted)
+        Spacer(Modifier.height(Space.l))
+        SecondaryButton(stringResource(R.string.watch_ad), vm::watchAd, Modifier.fillMaxWidth(), icon = R.drawable.ic_play)
+        Spacer(Modifier.height(Space.s))
+        QuietButton(stringResource(R.string.not_now), vm::dismissFreeLimit, Modifier.fillMaxWidth())
+    }
+}
+
+/** Simple list of choices in a sheet, used by settings. */
+@Composable
+fun <T> ChoiceSheet(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onDismiss: () -> Unit) {
+    UbSheet(onDismiss) {
+        Text(title, style = Ub.type.title, color = Ub.colors.ink)
+        Spacer(Modifier.height(Space.s))
+        options.forEach { (value, label) ->
+            RadioRow(label, null, value == selected) { onPick(value); onDismiss() }
+        }
+    }
+}
+
