@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Unmark"
+rootProject.name = "Unblend"
 include(":core", ":app")

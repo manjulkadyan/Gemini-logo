@@ -1,0 +1,570 @@
+package com.manjulkadyan.unblend
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.util.UnstableApi
+import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.Region
+import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.WatermarkEraser
+import com.manjulkadyan.unblend.ui.ThemeMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import kotlin.math.max
+import kotlin.math.min
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val context get() = getApplication<Application>()
+    private val eraser = WatermarkEraser()
+    private val prefs = Prefs(app)
+
+    /** One heavy decode at a time keeps memory predictable on 4096 px images. */
+    private val heavy = Semaphore(1)
+    private var nextId = 1L
+
+    var items by mutableStateOf(listOf<Item>()); private set
+    var backStack by mutableStateOf(listOf<Screen>(Screen.Home)); private set
+    var editor by mutableStateOf<EditorState?>(null); private set
+    var batch by mutableStateOf<BatchState?>(null); private set
+    var saveSheet by mutableStateOf<SaveRequest?>(null); private set
+    var freeLimit by mutableStateOf<SaveRequest?>(null); private set
+    var snack by mutableStateOf<Snack?>(null); private set
+
+    var theme by mutableStateOf(prefs.theme); private set
+    var format by mutableStateOf(prefs.format); private set
+    var naming by mutableStateOf(prefs.naming); private set
+    var pro by mutableStateOf(prefs.pro); private set
+    var hasSaved by mutableStateOf(prefs.hasSaved); private set
+
+    private var batchJob: Job? = null
+    private var editorJob: Job? = null
+
+    val screen: Screen get() = backStack.last()
+
+    fun item(id: Long): Item? = items.firstOrNull { it.id == id }
+
+    // Navigation ---------------------------------------------------------------
+
+    fun navigate(s: Screen) {
+        backStack = backStack + s
+    }
+
+    fun back(): Boolean {
+        if (backStack.size <= 1) return false
+        val leaving = backStack.last()
+        backStack = backStack.dropLast(1)
+        if (leaving is Screen.Editor) closeEditor()
+        return true
+    }
+
+    fun closeQueue() {
+        batchJob?.cancel()
+        batch = null
+        items = emptyList()
+        backStack = listOf(Screen.Home)
+        viewModelScope.launch(Dispatchers.IO) {
+            File(context.cacheDir, "cleaned").listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    fun openSettings() {
+        navigate(Screen.Settings)
+    }
+
+    // Adding and scanning -------------------------------------------------------
+
+    fun add(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val known = items.map { it.uri }.toSet()
+        val fresh = uris.distinct().filter { it !in known }.map { uri ->
+            val mime = context.contentResolver.getType(uri)
+            val name = ImageIo.displayName(context.contentResolver, uri)
+            val kind = if (mime?.startsWith("video/") == true) Kind.VIDEO else Kind.IMAGE
+            Item(id = nextId++, uri = uri, name = name, mime = mime, kind = kind)
+        }
+        if (fresh.isEmpty()) return
+        items = items + fresh
+        if (screen == Screen.Home) backStack = listOf(Screen.Queue)
+        fresh.forEach { scan(it) }
+    }
+
+    fun removeItem(id: Long) {
+        items = items.filterNot { it.id == id }
+        if (items.isEmpty()) closeQueue()
+    }
+
+    private fun scan(item: Item) {
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.Default) {
+                heavy.withPermit { runCatching { if (item.kind == Kind.VIDEO) scanVideo(item) else scanImage(item) } }
+            }.getOrElse { item.copy(scan = Scan.CantOpen(R.string.cant_open_detail)) }
+            replace(item.id) { cur -> updated.copy(cleaned = cur.cleaned, savedUri = cur.savedUri) }
+        }
+    }
+
+    private fun scanImage(item: Item): Item {
+        val bytes = ImageIo.fileSize(context.contentResolver, item.uri)
+        val bmp = ImageIo.decode(context.contentResolver, item.uri)
+        val d = eraser.detect(ImageIo.toRgb(bmp))
+        val thumb = ImageIo.thumbnail(bmp, 192)
+        val out = item.copy(
+            width = bmp.width, height = bmp.height, bytes = bytes, thumb = thumb,
+            scan = if (d != null) Scan.Found(d) else Scan.NotFound,
+        )
+        if (thumb !== bmp) bmp.recycle()
+        return out
+    }
+
+    private fun scanVideo(item: Item): Item {
+        val bytes = ImageIo.fileSize(context.contentResolver, item.uri)
+        val probe = VideoIo.probe(context, item.uri)
+        val base = item.copy(
+            width = probe.width, height = probe.height, bytes = bytes, durationMs = probe.durationMs,
+            thumb = ImageIo.thumbnail(probe.poster, 192),
+        )
+        if (probe.rotation % 360 != 0) return base.copy(scan = Scan.CantOpen(R.string.cant_open_rotated))
+        val frames = VideoIo.detectionFrames(context, item.uri, probe.durationMs)
+        val d = if (frames.isEmpty()) null else eraser.detectInFrames(frames)
+        return base.copy(scan = if (d != null) Scan.Found(d) else Scan.NotFound)
+    }
+
+    private inline fun replace(id: Long, f: (Item) -> Item) {
+        items = items.map { if (it.id == id) f(it) else it }
+    }
+
+    // Editor --------------------------------------------------------------------
+
+    fun openEditor(id: Long) {
+        val item = item(id) ?: return
+        if (item.scan is Scan.Checking || item.scan is Scan.CantOpen) return
+        editor = EditorState(id)
+        navigate(Screen.Editor(id))
+        editorJob?.cancel()
+        editorJob = viewModelScope.launch {
+            val versions = withContext(Dispatchers.Default) {
+                heavy.withPermit {
+                    runCatching {
+                        val original = loadOriginal(item)
+                        val list = mutableListOf(Version(original, null))
+                        item.cleaned?.let { c -> list += Version(cleanedPreview(item, original, c), c) }
+                        list
+                    }.getOrNull()
+                }
+            }
+            if (versions == null) {
+                snack = Snack.RemoveFailed(item.name)
+                back()
+                return@launch
+            }
+            editor = editor?.copy(
+                loading = false, versions = versions, index = versions.size - 1,
+                view = if (versions.size > 1) EditView.COMPARE else EditView.EDIT,
+            )
+        }
+    }
+
+    private fun loadOriginal(item: Item): Bitmap =
+        if (item.kind == Kind.VIDEO) VideoIo.probe(context, item.uri).poster
+        else ImageIo.decode(context.contentResolver, item.uri)
+
+    /** Image: the cached copy. Video: the poster frame with the same removal applied. */
+    private fun cleanedPreview(item: Item, original: Bitmap, c: Cleaned): Bitmap {
+        if (item.kind == Kind.IMAGE) return ImageIo.readCache(c.file)
+        val d = item.detection ?: return original
+        return ImageIo.toBitmap(eraser.remove(ImageIo.toRgb(original), d).image)
+    }
+
+    private fun closeEditor() {
+        editorJob?.cancel()
+        // Bitmaps are left to the garbage collector: a frame may still be drawing them.
+        editor = null
+    }
+
+    fun setMode(mode: EditMode) {
+        val e = editor ?: return
+        if (mode == EditMode.BRUSH && item(e.id)?.kind == Kind.VIDEO) {
+            snack = Snack.Message(R.string.brush_video_off)
+            return
+        }
+        val cleaned = e.current?.cleaned != null
+        editor = e.copy(mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
+    }
+
+    fun toggleMarkOverlay() {
+        editor = editor?.let { it.copy(showMark = !it.showMark) }
+    }
+
+    fun setView(view: EditView) {
+        editor = editor?.copy(view = view)
+    }
+
+    fun toggleChanges() {
+        val e = editor ?: return
+        editor = e.copy(view = if (e.view == EditView.CHANGES) EditView.COMPARE else EditView.CHANGES)
+    }
+
+    fun undo() {
+        editor?.let { moveTo(it.index - 1) }
+    }
+
+    fun redo() {
+        editor?.let { moveTo(it.index + 1) }
+    }
+
+    private fun moveTo(index: Int) {
+        val e = editor ?: return
+        if (index !in e.versions.indices || e.working) return
+        val v = e.versions[index]
+        editor = e.copy(index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT, strokes = emptyList(), brushedPixels = 0)
+        replace(e.id) { it.copy(cleaned = v.cleaned) }
+    }
+
+    fun removeMark() {
+        val e = editor ?: return
+        val item = item(e.id) ?: return
+        val d = item.detection ?: return
+        val base = e.current ?: return
+        editor = e.copy(working = true, progress = if (item.kind == Kind.VIDEO) 0f else null)
+        editorJob = viewModelScope.launch {
+            val result = runCatching {
+                if (item.kind == Kind.VIDEO) removeVideo(item, d) { p -> editor = editor?.copy(progress = p) }
+                    .let { c -> Version(withContext(Dispatchers.Default) { cleanedPreview(item, base.image, c) }, c) }
+                else withContext(Dispatchers.Default) { heavy.withPermit { removeImage(item, base.image, d, e.versions.size) } }
+            }
+            val cur = editor ?: return@launch
+            result.onSuccess { v -> pushVersion(cur, v) }
+                .onFailure { err ->
+                    if (err is CancellationException) throw err
+                    editor = cur.copy(working = false, progress = null)
+                    snack = Snack.RemoveFailed(item.name)
+                }
+        }
+    }
+
+    private fun pushVersion(e: EditorState, v: Version) {
+        val kept = e.versions.take(e.index + 1)
+        // Drop the redo branch, and cap memory by trimming the oldest edits but never the original.
+        var list = kept + v
+        while (list.size > MAX_VERSIONS) list = listOf(list[0]) + list.drop(2)
+        editor = e.copy(
+            versions = list, index = list.size - 1, view = EditView.COMPARE, working = false, progress = null,
+            strokes = emptyList(), brushedPixels = 0,
+        )
+        replace(e.id) { it.copy(cleaned = v.cleaned) }
+    }
+
+    private fun removeImage(item: Item, base: Bitmap, d: Detection, n: Int): Version {
+        val removal = eraser.remove(ImageIo.toRgb(base), d)
+        val bmp = ImageIo.toBitmap(removal.image)
+        val file = ImageIo.writeCache(context, "item${item.id}_v$n", bmp)
+        return Version(bmp, Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled))
+    }
+
+    @OptIn(UnstableApi::class)
+    private suspend fun removeVideo(item: Item, d: Detection, onProgress: (Float) -> Unit): Cleaned {
+        val out = File(File(context.cacheDir, "cleaned"), "item${item.id}.mp4")
+        VideoRemover.remove(context, item.uri, d, out, onProgress)
+        val changed = com.manjulkadyan.unblend.core.AlphaUnblender.effectiveAlpha(d).count { it > 0f }
+        return Cleaned(out, Removal.Method.EXACT, changed, 0, Region(d.x, d.y, d.size, d.size), BooleanArray(d.size * d.size))
+    }
+
+    // Brush
+
+    fun addStroke(points: List<Pair<Float, Float>>) {
+        val e = editor ?: return
+        if (points.isEmpty()) return
+        val strokes = e.strokes + listOf(points)
+        editor = e.copy(strokes = strokes)
+        recountBrush()
+    }
+
+    fun setBrushSize(px: Float) {
+        editor = editor?.copy(brushPx = px)
+        recountBrush()
+    }
+
+    fun clearStrokes() {
+        editor = editor?.copy(strokes = emptyList(), brushedPixels = 0)
+    }
+
+    private var countJob: Job? = null
+
+    private fun recountBrush() {
+        val e = editor ?: return
+        val img = e.current?.image ?: return
+        countJob?.cancel()
+        countJob = viewModelScope.launch {
+            val n = withContext(Dispatchers.Default) {
+                BrushMask.rasterize(e.strokes, e.brushPx / 2f, img.width, img.height).count { it }
+            }
+            editor = editor?.copy(brushedPixels = n)
+        }
+    }
+
+    fun fillBrushed() {
+        val e = editor ?: return
+        val base = e.current ?: return
+        if (e.strokes.isEmpty()) return
+        editor = e.copy(working = true)
+        editorJob = viewModelScope.launch {
+            val v = withContext(Dispatchers.Default) {
+                heavy.withPermit {
+                    runCatching {
+                        val mask = BrushMask.rasterize(e.strokes, e.brushPx / 2f, base.image.width, base.image.height)
+                        val removal = eraser.eraseMask(ImageIo.toRgb(base.image), mask)
+                        val bmp = ImageIo.toBitmap(removal.image)
+                        val file = ImageIo.writeCache(context, "item${e.id}_v${e.versions.size}", bmp)
+                        val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
+                        Version(bmp, merge(base.cleaned, brushed, base.image.width))
+                    }.getOrNull()
+                }
+            }
+            val cur = editor ?: return@launch
+            if (v == null) {
+                editor = cur.copy(working = false)
+                snack = Snack.RemoveFailed(item(e.id)?.name ?: "")
+            } else {
+                pushVersion(cur, v)
+                editor = editor?.copy(mode = EditMode.AUTO)
+            }
+        }
+    }
+
+    /** Combines an earlier removal with a brush fill so counts and the changes view stay honest. */
+    private fun merge(prev: Cleaned?, next: Cleaned, @Suppress("UNUSED_PARAMETER") width: Int): Cleaned {
+        if (prev == null) return next
+        val a = prev.region; val b = next.region
+        val x0 = min(a.x, b.x); val y0 = min(a.y, b.y)
+        val x1 = max(a.right, b.right); val y1 = max(a.bottom, b.bottom)
+        val r = Region(x0, y0, x1 - x0, y1 - y0)
+        val mask = BooleanArray(r.width * r.height)
+        fun paint(src: Region, m: BooleanArray) {
+            for (y in 0 until src.height) for (x in 0 until src.width) if (m.getOrElse(y * src.width + x) { false }) {
+                mask[(src.y - y0 + y) * r.width + src.x - x0 + x] = true
+            }
+        }
+        paint(a, prev.filledMask); paint(b, next.filledMask)
+        val filled = mask.count { it }
+        val changed = max(prev.changed + next.changed - overlap(prev, next), filled)
+        val method = when {
+            filled == 0 -> Removal.Method.EXACT
+            filled >= changed -> Removal.Method.ESTIMATED
+            else -> Removal.Method.PARTLY_ESTIMATED
+        }
+        return Cleaned(next.file, method, changed, filled, r, mask)
+    }
+
+    /** Pixels the brush re-filled that the first removal had already changed. */
+    private fun overlap(prev: Cleaned, next: Cleaned): Int {
+        val a = prev.region; val b = next.region
+        val x0 = max(a.x, b.x); val y0 = max(a.y, b.y)
+        val x1 = min(a.right, b.right); val y1 = min(a.bottom, b.bottom)
+        if (x1 <= x0 || y1 <= y0) return 0
+        var n = 0
+        for (y in y0 until y1) for (x in x0 until x1) {
+            if (next.filledMask[(y - b.y) * b.width + x - b.x]) n++
+        }
+        return min(n, prev.changed)
+    }
+
+    // Batch ---------------------------------------------------------------------
+
+    val pendingIds: List<Long> get() = items.filter { it.scan is Scan.Found && it.cleaned == null }.map { it.id }
+    val cleanedIds: List<Long> get() = items.filter { it.cleaned != null }.map { it.id }
+
+    fun startBatch() {
+        val ids = pendingIds
+        if (ids.isEmpty()) return
+        batch = BatchState(ids)
+        navigate(Screen.Progress)
+        batchJob?.cancel()
+        batchJob = viewModelScope.launch {
+            for (id in ids) {
+                val item = item(id) ?: continue
+                val d = item.detection ?: continue
+                batch = batch?.copy(current = id, currentProgress = 0f)
+                val result = runCatching {
+                    if (item.kind == Kind.VIDEO) {
+                        removeVideo(item, d) { p -> batch = batch?.copy(currentProgress = p) }
+                    } else withContext(Dispatchers.Default) {
+                        heavy.withPermit {
+                            val bmp = ImageIo.decode(context.contentResolver, item.uri)
+                            val v = removeImage(item, bmp, d, 1)
+                            bmp.recycle(); v.image.recycle()
+                            v.cleaned!!
+                        }
+                    }
+                }
+                result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                val c = result.getOrNull()
+                if (c != null) replace(id) { it.copy(cleaned = c) }
+                batch = batch?.let { b ->
+                    if (c != null) b.copy(finished = b.finished + id) else b.copy(failed = b.failed + id)
+                }
+            }
+            batch = batch?.copy(current = null, running = false)
+            if (screen == Screen.Progress) {
+                backStack = backStack.dropLast(1) + Screen.Results
+            }
+        }
+    }
+
+    fun stopBatch() {
+        batchJob?.cancel()
+        batch = batch?.copy(current = null, running = false, stopped = true)
+    }
+
+    fun seeResults() {
+        backStack = if (screen == Screen.Progress) backStack.dropLast(1) + Screen.Results else backStack + Screen.Results
+    }
+
+    fun reviewEach() {
+        cleanedIds.firstOrNull()?.let { openEditor(it) }
+    }
+
+    // Saving --------------------------------------------------------------------
+
+    fun requestSave(ids: List<Long>) {
+        val ready = ids.filter { item(it)?.cleaned != null }
+        if (ready.isEmpty()) {
+            snack = Snack.Message(R.string.nothing_to_save)
+            return
+        }
+        saveSheet = SaveRequest(ready, format)
+    }
+
+    fun dismissSaveSheet() { saveSheet = null }
+
+    fun confirmSave(req: SaveRequest) {
+        saveSheet = null
+        save(req)
+    }
+
+    private fun save(req: SaveRequest) {
+        val left = prefs.savesLeftToday()
+        val now = req.ids.take(left)
+        val later = req.ids.drop(left)
+        if (now.isEmpty()) {
+            freeLimit = req
+            return
+        }
+        viewModelScope.launch {
+            var saved = 0
+            var lastUri: Uri? = null
+            var lastMime: String? = null
+            var videos = 0
+            for (id in now) {
+                val item = item(id) ?: continue
+                val c = item.cleaned ?: continue
+                val r = runCatching {
+                    withContext(Dispatchers.IO) {
+                        if (item.kind == Kind.VIDEO) {
+                            ImageIo.saveVideo(context, c.file, ImageIo.outputName(item.name, naming == NamePref.SUFFIX, "mp4"))
+                        } else {
+                            val jpeg = when (req.format) {
+                                FormatPref.SAME -> item.isJpeg
+                                FormatPref.JPEG -> true
+                                FormatPref.PNG -> false
+                            }
+                            val bmp = ImageIo.readCache(c.file)
+                            try {
+                                ImageIo.saveImage(context, bmp, ImageIo.outputName(item.name, naming == NamePref.SUFFIX, if (jpeg) "jpg" else "png"), jpeg)
+                            } finally {
+                                bmp.recycle()
+                            }
+                        }
+                    }
+                }
+                val uri = r.getOrNull()
+                if (uri == null) {
+                    val err = r.exceptionOrNull()
+                    val full = err is IOException && err.message?.contains("ENOSPC") == true ||
+                        err?.message?.contains("No space", ignoreCase = true) == true
+                    snack = Snack.SaveFailed(item.name, full, c.file.length(), SaveRequest(now.drop(now.indexOf(id)), req.format))
+                    return@launch
+                }
+                prefs.countSave()
+                saved++
+                if (item.kind == Kind.VIDEO) videos++
+                lastUri = uri
+                lastMime = if (item.kind == Kind.VIDEO) "video/mp4" else "image/*"
+                replace(id) { it.copy(savedUri = uri) }
+            }
+            if (!hasSaved) { prefs.hasSaved = true; hasSaved = true }
+            val folder = when {
+                videos == 0 -> ImageIo.IMAGE_DIR
+                videos == saved -> ImageIo.VIDEO_DIR
+                else -> "${ImageIo.IMAGE_DIR}, ${ImageIo.VIDEO_DIR}"
+            }
+            snack = Snack.Saved(saved, folder, if (saved == 1) lastUri else null, lastMime)
+            if (later.isNotEmpty()) freeLimit = SaveRequest(later, req.format)
+        }
+    }
+
+    fun retry(req: SaveRequest) {
+        snack = null
+        save(req)
+    }
+
+    fun dismissFreeLimit() { freeLimit = null }
+
+    /** Billing and ads are not wired yet. Test builds simulate them so the flow can be tried. */
+    fun unlockPro() {
+        if (BuildConfig.DEBUG) {
+            prefs.pro = true; pro = true
+            snack = Snack.Message(R.string.debug_pro_on)
+            freeLimit?.let { req -> freeLimit = null; save(req) }
+        } else {
+            snack = Snack.Message(R.string.purchases_not_ready)
+        }
+    }
+
+    fun restorePurchase() {
+        snack = Snack.Message(if (pro) R.string.pro_active else R.string.purchases_not_ready)
+    }
+
+    fun watchAd() {
+        if (BuildConfig.DEBUG) {
+            prefs.grantBonusSave()
+            snack = Snack.Message(R.string.debug_ad_granted)
+            freeLimit?.let { req ->
+                freeLimit = null
+                save(SaveRequest(req.ids.take(1), req.format))
+                if (req.ids.size > 1) freeLimit = SaveRequest(req.ids.drop(1), req.format)
+            }
+        } else {
+            snack = Snack.Message(R.string.ads_not_ready)
+        }
+    }
+
+    fun dismissSnack() { snack = null }
+
+    // Settings ------------------------------------------------------------------
+
+    fun setTheme(m: ThemeMode) { prefs.theme = m; theme = m }
+    fun setFormat(f: FormatPref) { prefs.format = f; format = f }
+    fun setNaming(n: NamePref) { prefs.naming = n; naming = n }
+
+    override fun onCleared() {
+        closeEditor()
+    }
+
+    private companion object {
+        const val MAX_VERSIONS = 5
+    }
+}

@@ -1,0 +1,139 @@
+package com.manjulkadyan.unblend.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.manjulkadyan.unblend.MainViewModel
+import com.manjulkadyan.unblend.R
+import com.manjulkadyan.unblend.Screen
+import com.manjulkadyan.unblend.Snack
+import kotlinx.coroutines.delay
+
+@Composable
+fun UnblendApp(vm: MainViewModel) {
+    val c = Ub.colors
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { uris ->
+        vm.add(uris)
+    }
+    val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+
+    BackHandler(enabled = vm.backStack.size > 1) { vm.back() }
+
+    Box(Modifier.fillMaxSize().background(c.ground)) {
+        when (val s = vm.screen) {
+            Screen.Home -> HomeScreen(vm, pick)
+            Screen.Queue -> QueueScreen(vm, pick)
+            is Screen.Editor -> EditorScreen(vm, s.id)
+            Screen.Progress -> ProgressScreen(vm)
+            Screen.Results -> ResultsScreen(vm)
+            Screen.Settings -> SettingsScreen(vm)
+        }
+        SnackHost(vm, Modifier.align(Alignment.BottomCenter))
+    }
+    vm.saveSheet?.let { SaveSheet(vm, it) }
+    vm.freeLimit?.let { FreeLimitSheet(vm, it) }
+}
+
+@Composable
+private fun SnackHost(vm: MainViewModel, modifier: Modifier) {
+    val c = Ub.colors
+    val context = LocalContext.current
+    val snack = vm.snack
+    LaunchedEffect(snack) {
+        if (snack != null) {
+            delay(if (snack is Snack.SaveFailed) 8000 else 5000)
+            vm.dismissSnack()
+        }
+    }
+    AnimatedVisibility(
+        visible = snack != null, modifier = modifier,
+        enter = fadeIn(tween(Motion.MEDIUM, easing = Motion.easing)),
+        exit = fadeOut(tween(Motion.SHORT, easing = Motion.easing)),
+    ) {
+        val s = snack ?: return@AnimatedVisibility
+        var icon: Int? = null
+        var action: Pair<String, () -> Unit>? = null
+        val text = when (s) {
+            is Snack.Saved -> {
+                icon = R.drawable.ic_check
+                if (s.open != null) action = stringResource(R.string.open) to {
+                    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(s.open, s.openMime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { context.startActivity(intent) } catch (_: ActivityNotFoundException) {}
+                    vm.dismissSnack()
+                }
+                pluralStringResource(R.plurals.saved_copies, s.count, s.count, s.folder)
+            }
+            is Snack.SaveFailed -> {
+                icon = R.drawable.ic_alert
+                action = stringResource(R.string.retry) to { vm.retry(s.retry) }
+                stringResource(
+                    R.string.save_failed, middleEllipsis(s.name, 24),
+                    if (s.storageFull) stringResource(R.string.save_failed_full, bytesLabel(s.needBytes)) else stringResource(R.string.save_failed_other),
+                )
+            }
+            is Snack.RemoveFailed -> {
+                icon = R.drawable.ic_alert
+                stringResource(R.string.remove_failed, middleEllipsis(s.name, 24), stringResource(R.string.video_failed_reason))
+            }
+            is Snack.Message -> stringResource(s.text)
+        }
+        Row(
+            Modifier.navigationBarsPadding().padding(Space.l).fillMaxWidth()
+                .clip(RoundedCornerShape(Radius.menu)).background(c.ink)
+                .padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(painterResource(icon), null, tint = c.onInk, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(Space.m))
+            }
+            Text(text, style = Ub.type.bodySm, color = c.onInk, modifier = Modifier.weight(1f).padding(vertical = Space.s))
+            if (action != null) {
+                val (label, run) = action
+                Box(
+                    Modifier.clip(RoundedCornerShape(Radius.control)).clickable(onClick = run)
+                        .padding(horizontal = Space.m, vertical = Space.m),
+                ) {
+                    Text(label, style = Ub.type.label.copy(textDecoration = TextDecoration.Underline), color = c.onInk)
+                }
+            } else {
+                Spacer(Modifier.width(Space.m))
+            }
+        }
+    }
+}
+
+private const val MAX_PICK = 20

@@ -1,0 +1,90 @@
+package com.manjulkadyan.unblend.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.manjulkadyan.unblend.BuildConfig
+import com.manjulkadyan.unblend.FormatPref
+import com.manjulkadyan.unblend.MainViewModel
+import com.manjulkadyan.unblend.NamePref
+import com.manjulkadyan.unblend.R
+
+private enum class Picker { FORMAT, NAME, THEME }
+
+@Composable
+fun SettingsScreen(vm: MainViewModel) {
+    val c = Ub.colors
+    var picker by remember { mutableStateOf<Picker?>(null) }
+    val formatLabels = listOf(
+        FormatPref.SAME to stringResource(R.string.format_same_each),
+        FormatPref.JPEG to stringResource(R.string.format_jpeg),
+        FormatPref.PNG to stringResource(R.string.format_png),
+    )
+    val nameLabels = listOf(
+        NamePref.SUFFIX to stringResource(R.string.file_name_suffix),
+        NamePref.SAME to stringResource(R.string.file_name_same),
+    )
+    val themeLabels = listOf(
+        ThemeMode.SYSTEM to stringResource(R.string.theme_system),
+        ThemeMode.LIGHT to stringResource(R.string.theme_light),
+        ThemeMode.DARK to stringResource(R.string.theme_dark),
+    )
+    Column(Modifier.fillMaxSize().background(c.ground)) {
+        AppBar(
+            title = stringResource(R.string.settings),
+            navigation = { UbIconButton(R.drawable.ic_back, stringResource(R.string.back), { vm.back() }) },
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            SectionLabel(stringResource(R.string.saving))
+            Column(Modifier.fillMaxWidth().background(c.surface)) {
+                SettingRow(stringResource(R.string.save_to), stringResource(R.string.save_to_value), null)
+                Hairline(Modifier.padding(start = Space.l))
+                SettingRow(stringResource(R.string.format), formatLabels.first { it.first == vm.format }.second, { picker = Picker.FORMAT })
+                Hairline(Modifier.padding(start = Space.l))
+                SettingRow(stringResource(R.string.file_name), nameLabels.first { it.first == vm.naming }.second, { picker = Picker.NAME })
+            }
+            SectionLabel(stringResource(R.string.display))
+            Column(Modifier.fillMaxWidth().background(c.surface)) {
+                SettingRow(stringResource(R.string.theme), themeLabels.first { it.first == vm.theme }.second, { picker = Picker.THEME })
+            }
+            SectionLabel(stringResource(R.string.what_unblend_changes))
+            Text(
+                stringResource(R.string.what_unblend_changes_body), style = Ub.type.bodySm, color = c.ink,
+                modifier = Modifier.fillMaxWidth().background(c.surface).padding(Space.l),
+            )
+            SectionLabel(stringResource(R.string.unblend_pro))
+            Column(Modifier.fillMaxWidth().background(c.surface)) {
+                if (vm.pro) {
+                    SettingRow(stringResource(R.string.unblend_pro), stringResource(R.string.pro_active), null)
+                } else {
+                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, stringResource(R.string.pro_price)), vm::unlockPro)
+                }
+                Hairline(Modifier.padding(start = Space.l))
+                SettingRow(stringResource(R.string.restore_purchase), null, vm::restorePurchase)
+            }
+            Text(
+                stringResource(R.string.version, BuildConfig.VERSION_NAME), style = Ub.type.caption, color = c.inkMuted,
+                modifier = Modifier.padding(Space.l),
+            )
+        }
+    }
+    when (picker) {
+        Picker.FORMAT -> ChoiceSheet(stringResource(R.string.format), formatLabels, vm.format, vm::setFormat) { picker = null }
+        Picker.NAME -> ChoiceSheet(stringResource(R.string.file_name), nameLabels, vm.naming, vm::setNaming) { picker = null }
+        Picker.THEME -> ChoiceSheet(stringResource(R.string.theme), themeLabels, vm.theme, vm::setTheme) { picker = null }
+        null -> Unit
+    }
+}

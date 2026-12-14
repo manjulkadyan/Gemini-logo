@@ -1,4 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Unmark</string>
-    <string name="share_label">Clean with Unmark</string>
+    <string name="app_name">Unblend</string>
+    <string name="share_label">Remove mark with Unblend</string>
+
+    <!-- Common -->
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="settings">Settings</string>
+    <string name="add_images">Add images</string>
+    <string name="compare">Compare</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_now">Not now</string>
+    <string name="open">Open</string>
+    <string name="retry">Retry</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="remove_from_list">Remove from list</string>
+    <string name="file_details">%1$d × %2$d, %3$s, %4$s</string>
+    <string name="video_details">%1$d × %2$d, %3$s, %4$s, %5$s</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_kb">%1$s KB</string>
+
+    <!-- Home -->
+    <string name="home_title">Take the AI mark off your images</string>
+    <string name="home_body">Choose images an AI app made for you. Unblend finds the visible mark and puts the original pixels back, on this phone. Your originals stay in the gallery.</string>
+    <string name="choose_images">Choose images</string>
+    <string name="home_share_hint">Or share an image or video to Unblend from your gallery or the AI app.</string>
+    <string name="home_list_hint">Images you choose show up here, each with what Unblend found in it.</string>
+
+    <!-- Queue -->
+    <plurals name="queue_title">
+        <item quantity="one">%d image</item>
+        <item quantity="other">%d images</item>
+    </plurals>
+    <plurals name="queue_title_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="queue_checking">Unblend is checking %1$d of %2$d for an AI mark.</string>
+    <string name="queue_summary">Unblend found an AI mark in %1$d of %2$d. Tap one to check it before removing.</string>
+    <string name="queue_none_found">Unblend found no known AI mark. Tap an image to brush a mark by hand.</string>
+    <string name="queue_one_without">%1$s has no known mark. Open it to brush the mark by hand.</string>
+    <plurals name="queue_many_without">
+        <item quantity="one">%d file has no known mark. Open it to brush the mark by hand.</item>
+        <item quantity="other">%d files have no known mark. Open one to brush the mark by hand.</item>
+    </plurals>
+    <plurals name="remove_marks">
+        <item quantity="one">Remove %d mark</item>
+        <item quantity="other">Remove %d marks</item>
+    </plurals>
+    <string name="status_checking">Checking</string>
+    <string name="status_found_at">Mark found, %1$s</string>
+    <string name="status_found_resized">Mark found, resized copy</string>
+    <string name="status_found_cropped">Mark found, cropped copy</string>
+    <string name="status_not_found">No known mark found</string>
+    <string name="status_cant_open">Couldn’t open this file</string>
+    <string name="cant_open_detail">Unblend couldn’t read this file. It may be damaged or in a format this phone can’t decode. Save it as JPEG or PNG and add it again.</string>
+    <string name="cant_open_rotated">Rotated videos aren’t supported yet. Export the video without rotation and add it again.</string>
+    <string name="status_removed_exactly">Removed exactly</string>
+    <string name="status_partly_estimated">Partly filled by estimate</string>
+    <string name="status_estimated">Filled by estimate</string>
+    <string name="status_saved">Saved</string>
+
+    <!-- Places -->
+    <string name="place_top_left">top left</string>
+    <string name="place_top">top</string>
+    <string name="place_top_right">top right</string>
+    <string name="place_left">left</string>
+    <string name="place_center">centre</string>
+    <string name="place_right">right</string>
+    <string name="place_bottom_left">bottom left</string>
+    <string name="place_bottom">bottom</string>
+    <string name="place_bottom_right">bottom right</string>
+
+    <!-- Editor -->
+    <string name="mode_auto">Auto</string>
+    <string name="mode_brush">Brush</string>
+    <string name="mark_found_at">AI mark found, %1$s</string>
+    <string name="no_mark_found">No known AI mark found</string>
+    <string name="match_original">Matched the Gemini template at %1$d × %1$d px, in its original place. Unblend can reverse the blend and restore these pixels exactly.</string>
+    <string name="match_cropped">Matched the Gemini template at %1$d × %1$d px, moved by a crop. Unblend can reverse the blend and restore these pixels exactly.</string>
+    <string name="match_resized">Matched the Gemini template at %1$d × %1$d px in a resized copy. Unblend reverses the blend and fills the resampled edges by estimate.</string>
+    <string name="match_video">Matched the Gemini template at %1$d × %1$d px in every frame. Unblend reverses the blend in each frame and keeps the sound.</string>
+    <string name="no_mark_body">Unblend looked for the marks it knows, at every size and position. If you can see a mark, brush over it and Unblend fills it by estimate.</string>
+    <string name="no_mark_body_video">Unblend looked for the marks it knows in this video and found none. Brushing works on images only.</string>
+    <string name="remove_mark">Remove mark</string>
+    <string name="brush_the_mark">Brush the mark</string>
+    <string name="brush_hint">Paint over the mark. Unblend fills only what you brush.</string>
+    <plurals name="brush_strokes">
+        <item quantity="one">%1$d stroke over %2$s pixels</item>
+        <item quantity="other">%1$d strokes over %2$s pixels</item>
+    </plurals>
+    <string name="brush_size">Brush size</string>
+    <string name="brush_px">%d px</string>
+    <string name="clear">Clear</string>
+    <string name="fill_brushed_area">Fill brushed area</string>
+    <string name="brush_video_off">Brushing works on images only.</string>
+    <string name="working">Working</string>
+    <string name="removing_video">Removing, %d%%</string>
+
+    <!-- Compare -->
+    <string name="before">Before</string>
+    <string name="after">After</string>
+    <string name="zoom_caption">%1$s at %2$d%%. Drag to compare.</string>
+    <string name="zoom_caption_short">%1$s at %2$d%%</string>
+    <string name="showing_changes">Showing changes</string>
+    <string name="removed_exactly">Mark removed exactly</string>
+    <string name="removed_exactly_body">%1$s pixels restored by reversing the blend. Nothing was guessed.</string>
+    <string name="removed_partly">Mark removed, partly by estimate</string>
+    <string name="removed_partly_body">This copy was resized, so %1$s of %2$s pixels were filled by estimate. Check the blue area before you save.</string>
+    <string name="removed_estimated">Filled by estimate</string>
+    <string name="removed_estimated_body">%1$s pixels were filled by estimate from their surroundings. Check the blue area before you save.</string>
+    <string name="removed_video_body">The mark was removed from every frame by reversing the blend. Play the saved copy to check it.</string>
+    <string name="legend_exact">Restored exactly</string>
+    <string name="legend_estimate">Filled by estimate</string>
+    <string name="show_changes">Show changes</string>
+    <string name="save_copy">Save copy</string>
+    <string name="compare_handle">Compare position %d%%</string>
+
+    <!-- Save sheet -->
+    <string name="save_a_copy">Save a copy</string>
+    <plurals name="save_copies">
+        <item quantity="one">Save %d copy</item>
+        <item quantity="other">Save %d copies</item>
+    </plurals>
+    <string name="save_sheet_body_one">Unblend saves a new file. %1$s stays in your gallery as it is.</string>
+    <string name="save_sheet_body_many">Unblend saves new files. Your originals stay in the gallery as they are.</string>
+    <string name="format">Format</string>
+    <string name="format_png_same">PNG, same as the original</string>
+    <string name="format_jpeg_same">JPEG, same as the original</string>
+    <string name="format_jpeg_smaller">JPEG, smaller file</string>
+    <string name="format_png_lossless">PNG, lossless, larger file</string>
+    <string name="format_same_each">Same as each original</string>
+    <string name="format_same_each_detail">PNG stays PNG, JPEG stays JPEG</string>
+    <string name="format_jpeg_all">JPEG, smaller files</string>
+    <string name="format_jpeg_all_detail">Every copy saved as JPEG</string>
+    <string name="format_mp4">MP4 video, same as the original</string>
+    <string name="format_detail">%1$d × %2$d, about %3$s</string>
+    <string name="provenance_title">This image is still AI-made</string>
+    <string name="provenance_body">Unblend removes only the visible mark. SynthID and Content Credentials stay in the file. Where a platform or the law asks, label it as AI-generated.</string>
+
+    <!-- Progress and results -->
+    <string name="removing_marks">Removing marks</string>
+    <string name="progress_note">Everything runs on this phone. You can leave this screen and come back.</string>
+    <string name="status_removing">Removing</string>
+    <string name="status_waiting">Waiting</string>
+    <string name="status_skipped">Skipped, no known mark</string>
+    <string name="status_stopped">Stopped</string>
+    <string name="removing_n_of_m">Removing %1$d of %2$d</string>
+    <string name="stop">Stop</string>
+    <string name="see_results">See results</string>
+    <string name="results">Results</string>
+    <plurals name="marks_removed">
+        <item quantity="one">%d mark removed</item>
+        <item quantity="other">%d marks removed</item>
+    </plurals>
+    <string name="results_none">No marks removed</string>
+    <string name="results_tail">Nothing is saved until you save it, and your originals stay in the gallery.</string>
+    <string name="results_exactly">%d exactly</string>
+    <string name="results_partly">%d partly by estimate</string>
+    <string name="results_estimated">%d by estimate</string>
+    <string name="saves_as">Saves as %1$s, about %2$s</string>
+    <string name="not_changed">Not changed</string>
+    <string name="review_each">Review each</string>
+
+    <!-- Snackbars -->
+    <plurals name="saved_copies">
+        <item quantity="one">Saved %1$d copy to %2$s</item>
+        <item quantity="other">Saved %1$d copies to %2$s</item>
+    </plurals>
+    <string name="save_failed">Couldn’t save %1$s: %2$s</string>
+    <string name="save_failed_full">storage is full. Free %1$s and try again.</string>
+    <string name="save_failed_other">the file couldn’t be written. Try again.</string>
+    <string name="remove_failed">Couldn’t remove the mark from %1$s: %2$s</string>
+    <string name="video_failed_reason">the video couldn’t be re-encoded on this phone.</string>
+    <string name="nothing_to_save">Nothing to save yet. Remove a mark first.</string>
+    <string name="no_mark_again">No known mark found. Use the brush to mark it by hand.</string>
+
+    <!-- Free limit -->
+    <string name="free_used_title">You’ve used today’s free saves</string>
+    <plurals name="free_used_body">
+        <item quantity="one">Free saves start again at midnight. Your %d cleaned file stays here until then.</item>
+        <item quantity="other">Free saves start again at midnight. Your %d cleaned files stay here until then.</item>
+    </plurals>
+    <string name="unlock_pro">Unlock Pro</string>
+    <!-- Placeholder until Play Billing is set up and a price is chosen. -->
+    <string name="pro_price" translatable="false">₹199</string>
+    <string name="unlock_pro_for">Unlock Pro for %1$s</string>
+    <string name="pro_terms">One payment, not a subscription. No ads, no daily limit.</string>
+    <string name="watch_ad">Watch an ad to save 1 copy</string>
+    <string name="purchases_not_ready">Purchases aren’t set up in this build yet.</string>
+    <string name="ads_not_ready">Ads aren’t set up in this build yet.</string>
+    <string name="debug_pro_on">Test build: Pro turned on.</string>
+    <string name="debug_ad_granted">Test build: 1 extra save added.</string>
+
+    <!-- Settings -->
+    <string name="saving">Saving</string>
+    <string name="save_to">Save to</string>
+    <string name="save_to_value">Pictures/Unblend, videos in Movies/Unblend</string>
+    <string name="file_name">File name</string>
+    <string name="file_name_suffix">Original name with “_unblended”</string>
+    <string name="file_name_same">Same name as the original</string>
+    <string name="display">Display</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="format_png">PNG</string>
+    <string name="format_jpeg">JPEG</string>
+    <string name="what_unblend_changes">What Unblend changes</string>
+    <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It leaves invisible watermarks, such as SynthID, and Content Credentials in the file. Everything runs on this phone, and no image is uploaded.</string>
+    <string name="unblend_pro">Unblend Pro</string>
+    <string name="pro_row_body">No ads and no daily limit. One payment of %1$s.</string>
+    <string name="pro_active">Pro is active. No ads and no daily limit.</string>
+    <string name="restore_purchase">Restore purchase</string>
+    <string name="version">Version %s</string>
 </resources>
