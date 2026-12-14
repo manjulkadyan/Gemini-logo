@@ -9,7 +9,7 @@
         android:label="@string/app_name"
         android:largeHeap="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Unblend">
+        android:theme="@style/Theme.Unblend.Starting">
 
         <activity
             android:name=".MainActivity"

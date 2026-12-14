@@ -1,5 +1,7 @@
 package com.manjulkadyan.unblend.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.compose.ui.res.stringResource
 import com.manjulkadyan.unblend.BuildConfig
 import com.manjulkadyan.unblend.FormatPref
@@ -27,6 +31,14 @@ private enum class Picker { FORMAT, NAME, THEME }
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val c = Ub.colors
+    val context = LocalContext.current
+    val open: (String) -> Unit = { url ->
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            vm.noBrowser()
+        }
+    }
     var picker by remember { mutableStateOf<Picker?>(null) }
     val formatLabels = listOf(
         FormatPref.SAME to stringResource(R.string.format_same_each),
@@ -75,6 +87,13 @@ fun SettingsScreen(vm: MainViewModel) {
                 Hairline(Modifier.padding(start = Space.l))
                 SettingRow(stringResource(R.string.restore_purchase), null, vm::restorePurchase)
             }
+            SectionLabel(stringResource(R.string.about))
+            Column(Modifier.fillMaxWidth().background(c.surface)) {
+                LEGAL_LINKS.forEachIndexed { i, (title, url) ->
+                    if (i > 0) Hairline(Modifier.padding(start = Space.l))
+                    SettingRow(stringResource(title), null, { open(url) })
+                }
+            }
             Text(
                 stringResource(R.string.version, BuildConfig.VERSION_NAME), style = Ub.type.caption, color = c.inkMuted,
                 modifier = Modifier.padding(Space.l),
@@ -88,3 +107,12 @@ fun SettingsScreen(vm: MainViewModel) {
         null -> Unit
     }
 }
+
+private const val SITE = "https://revaramdoot.com"
+
+private val LEGAL_LINKS = listOf(
+    R.string.privacy_policy to "$SITE/privacy-unblend",
+    R.string.terms_of_service to "$SITE/terms-unblend",
+    R.string.delete_your_data to "$SITE/unblend/delete_data",
+    R.string.open_source_licenses to "$SITE/unblend/licenses",
+)

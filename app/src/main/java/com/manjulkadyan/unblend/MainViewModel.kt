@@ -574,6 +574,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissSnack() { snack = null }
 
+    /** Shows a message when the phone has no app that can open a web page. */
+    fun noBrowser() { snack = Snack.Message(R.string.no_browser) }
+
     // Settings ------------------------------------------------------------------
 
     fun chooseTheme(m: ThemeMode) { prefs.theme = m; theme = m }
