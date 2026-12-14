@@ -556,9 +556,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // Settings ------------------------------------------------------------------
 
-    fun setTheme(m: ThemeMode) { prefs.theme = m; theme = m }
-    fun setFormat(f: FormatPref) { prefs.format = f; format = f }
-    fun setNaming(n: NamePref) { prefs.naming = n; naming = n }
+    fun chooseTheme(m: ThemeMode) { prefs.theme = m; theme = m }
+    fun chooseFormat(f: FormatPref) { prefs.format = f; format = f }
+    fun chooseNaming(n: NamePref) { prefs.naming = n; naming = n }
 
     override fun onCleared() {
         closeEditor()

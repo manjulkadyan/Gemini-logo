@@ -82,9 +82,9 @@ fun SettingsScreen(vm: MainViewModel) {
         }
     }
     when (picker) {
-        Picker.FORMAT -> ChoiceSheet(stringResource(R.string.format), formatLabels, vm.format, vm::setFormat) { picker = null }
-        Picker.NAME -> ChoiceSheet(stringResource(R.string.file_name), nameLabels, vm.naming, vm::setNaming) { picker = null }
-        Picker.THEME -> ChoiceSheet(stringResource(R.string.theme), themeLabels, vm.theme, vm::setTheme) { picker = null }
+        Picker.FORMAT -> ChoiceSheet(stringResource(R.string.format), formatLabels, vm.format, vm::chooseFormat) { picker = null }
+        Picker.NAME -> ChoiceSheet(stringResource(R.string.file_name), nameLabels, vm.naming, vm::chooseNaming) { picker = null }
+        Picker.THEME -> ChoiceSheet(stringResource(R.string.theme), themeLabels, vm.theme, vm::chooseTheme) { picker = null }
         null -> Unit
     }
 }
