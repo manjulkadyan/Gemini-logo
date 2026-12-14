@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -281,15 +282,21 @@ fun ThinProgress(progress: Float, modifier: Modifier = Modifier, height: Dp = 2.
 fun SkeletonRow(titleWidth: Float = 0.6f, detailWidth: Float = 0.4f, modifier: Modifier = Modifier) {
     val c = Ub.colors
     Row(
-        modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m),
+        // Decorative only, so screen readers skip it.
+        modifier.fillMaxWidth().clearAndSetSemantics {}.padding(horizontal = Space.l, vertical = Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(Size.thumb).background(c.sunken))
+        Box(Modifier.size(Size.thumb).background(c.sunken.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(R.drawable.ic_image), contentDescription = null,
+                tint = c.ink.copy(alpha = 0.25f), modifier = Modifier.size(24.dp),
+            )
+        }
         Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
-            Box(Modifier.fillMaxWidth(titleWidth).height(12.dp).background(c.sunken))
+            Box(Modifier.fillMaxWidth(titleWidth).height(12.dp).background(c.sunken.copy(alpha = 0.6f)))
             Spacer(Modifier.height(Space.s))
-            Box(Modifier.fillMaxWidth(detailWidth).height(10.dp).background(c.sunken))
+            Box(Modifier.fillMaxWidth(detailWidth).height(10.dp).background(c.sunken.copy(alpha = 0.6f)))
         }
     }
 }

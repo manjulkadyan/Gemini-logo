@@ -1,5 +1,4 @@
 <resources>
-    <color name="ic_launcher_background">#FF1A1A1A</color>
     <color name="splash_ground">#FF1A1A1A</color>
     <color name="splash_ink">#FFEDEDED</color>
     <color name="mark_disc">#FFFF6B81</color>
