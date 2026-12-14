@@ -66,8 +66,8 @@ import com.manjulkadyan.unblend.Item
 import com.manjulkadyan.unblend.Kind
 import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.R
-import com.manjulkadyan.unblend.core.AlphaUnblender
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Removal
 import kotlin.math.max
 import kotlin.math.min
@@ -117,7 +117,7 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
     val bmp = e.current?.image ?: return
     val image = remember(bmp) { bmp.asImageBitmap() }
-    val d = item.detection
+    val d = item.mark
     val markArgb = c.mark.toArgb()
     val overlay = remember(d, markArgb) { d?.let { markOverlay(it, markArgb) } }
     val live = remember { mutableStateListOf<Offset>() }
@@ -157,15 +157,16 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
             if (!brushing && d != null && overlay != null && e.showMark && e.current?.cleaned == null) {
                 val x = left + d.x * scale
                 val y = top + d.y * scale
-                val s = d.size * scale
+                val sw = d.width * scale
+                val sh = d.height * scale
                 drawImage(
                     overlay, dstOffset = IntOffset(x.roundToInt(), y.roundToInt()),
-                    dstSize = IntSize(max(1, s.roundToInt()), max(1, s.roundToInt())),
+                    dstSize = IntSize(max(1, sw.roundToInt()), max(1, sh.roundToInt())),
                 )
                 val inset = 4.dp.toPx()
                 drawRect(
                     c.mark, topLeft = Offset(x - inset, y - inset),
-                    size = androidx.compose.ui.geometry.Size(s + 2 * inset, s + 2 * inset),
+                    size = androidx.compose.ui.geometry.Size(sw + 2 * inset, sh + 2 * inset),
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
                 )
             }
@@ -179,7 +180,7 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
         }
         val chip: Pair<String, Int>? = when {
             brushing -> null
-            d != null -> stringResource(R.string.mark_found_at, placeLabel(d.place(bmp.width, bmp.height))) to R.drawable.ic_find
+            d != null -> stringResource(R.string.mark_found_at, placeLabel(placeOf(d.region, bmp.width, bmp.height))) to R.drawable.ic_find
             else -> stringResource(R.string.no_mark_found) to R.drawable.ic_not_found
         }
         if (chip != null) {
@@ -207,15 +208,15 @@ private fun DrawScope.drawStroke(points: List<Offset>, width: Float, color: Colo
 }
 
 /** The logo shape tinted in the mark colour at half strength (mark-film). */
-private fun markOverlay(d: Detection, markArgb: Int): ImageBitmap {
-    val a = AlphaUnblender.effectiveAlpha(d)
+private fun markOverlay(d: OverlayMark, markArgb: Int): ImageBitmap {
+    val a = d.alpha
     val peak = a.maxOrNull()?.takeIf { it > 0f } ?: 1f
     val rgb = markArgb and 0x00FFFFFF
     val px = IntArray(a.size) { i ->
         val alpha = ((a[i] / peak) * 128f).roundToInt().coerceIn(0, 255)
         (alpha shl 24) or rgb
     }
-    return Bitmap.createBitmap(px, d.size, d.size, Bitmap.Config.ARGB_8888).asImageBitmap()
+    return Bitmap.createBitmap(px, d.width, d.height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 // Canvas: zoomed before/after -------------------------------------------------
@@ -348,9 +349,11 @@ private fun ModeSwitch(vm: MainViewModel, item: Item, e: EditorState) {
 private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
     ModeSwitch(vm, item, e)
+    val m = item.mark
     val d = item.detection
-    if (d != null) {
+    if (m != null) {
         val text = when {
+            d == null -> stringResource(R.string.match_video_learned, m.width, m.height)
             item.kind == Kind.VIDEO -> stringResource(R.string.match_video, d.size)
             d.match == Detection.Match.RESIZED -> stringResource(R.string.match_resized, d.size)
             d.match == Detection.Match.CROPPED -> stringResource(R.string.match_cropped, d.size)
@@ -426,6 +429,7 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     StatusLine(icon, title, c.restored, strong = true)
     Spacer(Modifier.height(Space.xs))
     val body = when {
+        item.kind == Kind.VIDEO && item.mark?.learned == true -> stringResource(R.string.removed_video_learned_body)
         item.kind == Kind.VIDEO -> stringResource(R.string.removed_video_body)
         cleaned.method == Removal.Method.EXACT -> stringResource(R.string.removed_exactly_body, count(cleaned.changed))
         cleaned.method == Removal.Method.PARTLY_ESTIMATED -> stringResource(R.string.removed_partly_body, count(cleaned.filled), count(cleaned.changed))

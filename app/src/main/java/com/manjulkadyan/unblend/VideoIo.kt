@@ -17,9 +17,6 @@ object VideoIo {
         val poster: Bitmap,
     )
 
-    /** Frames used to find a static logo: spread across the clip, skipping the very ends. */
-    const val DETECT_FRAMES = 6
-
     fun probe(context: Context, uri: Uri): Probe {
         val r = MediaMetadataRetriever()
         try {
@@ -35,23 +32,63 @@ object VideoIo {
         }
     }
 
-    /** Full-size frames for detection, converted for the engine. */
-    fun detectionFrames(context: Context, uri: Uri, durationMs: Long): List<RgbImage> {
-        val r = MediaMetadataRetriever()
+    /** The same corner of many frames, placed at ([x], [y]) in the full frame. */
+    class CornerFrames(val x: Int, val y: Int, val frames: List<RgbImage>)
+
+    /** Mean of the sampled frames (for the sparkle template) and the four corners (for learning). */
+    class Sample(val mean: RgbImage?, val corners: List<CornerFrames>)
+
+    /**
+     * Samples frames spread across the clip. Only the corners are kept per frame, which
+     * is where AI apps put their marks, so memory stays small even for long 1080p clips.
+     */
+    fun sample(context: Context, uri: Uri, durationMs: Long, width: Int, height: Int): Sample {
+        val count = if (width.toLong() * height > 2_100_000L) 10 else 16
+        val cw = (width * CORNER_W).toInt().coerceAtLeast(16)
+        val ch = (height * CORNER_H).toInt().coerceAtLeast(16)
+        val origins = listOf(
+            width - cw to height - ch, // bottom right first: where Veo puts its mark
+            0 to height - ch,
+            width - cw to 0,
+            0 to 0,
+        )
+        val crops = origins.map { ArrayList<RgbImage>(count) }
+        val n = width * height
+        val r = IntArray(n); val g = IntArray(n); val b = IntArray(n)
+        var used = 0
+        val row = IntArray(width)
+        val retriever = MediaMetadataRetriever()
         try {
-            r.setDataSource(context, uri)
-            val out = ArrayList<RgbImage>(DETECT_FRAMES)
-            for (i in 0 until DETECT_FRAMES) {
-                val t = durationMs * 1000 * (i + 1) / (DETECT_FRAMES + 1)
-                val bmp = frameAt(r, t) ?: continue
-                out += ImageIo.toRgb(bmp)
+            retriever.setDataSource(context, uri)
+            for (i in 0 until count) {
+                val t = durationMs * 1000 * (i + 1) / (count + 1)
+                val bmp = frameAt(retriever, t) ?: continue
+                if (bmp.width != width || bmp.height != height) { bmp.recycle(); continue }
+                for (y in 0 until height) {
+                    bmp.getPixels(row, 0, width, 0, y, width, 1)
+                    val o = y * width
+                    for (x in 0 until width) {
+                        val p = row[x]
+                        r[o + x] += (p shr 16) and 0xFF; g[o + x] += (p shr 8) and 0xFF; b[o + x] += p and 0xFF
+                    }
+                }
+                origins.forEachIndexed { k, (ox, oy) ->
+                    val px = IntArray(cw * ch)
+                    bmp.getPixels(px, 0, cw, ox, oy, cw, ch)
+                    crops[k] += RgbImage(cw, ch, px)
+                }
                 bmp.recycle()
+                used++
             }
-            return out
         } finally {
-            r.release()
+            retriever.release()
         }
+        val mean = if (used == 0) null else RgbImage(width, height, IntArray(n) { RgbImage.argb(255, r[it] / used, g[it] / used, b[it] / used) })
+        return Sample(mean, origins.mapIndexed { k, (ox, oy) -> CornerFrames(ox, oy, crops[k]) })
     }
+
+    private const val CORNER_W = 0.3f
+    private const val CORNER_H = 0.25f
 
     private fun frameAt(r: MediaMetadataRetriever, timeUs: Long): Bitmap? {
         val f = r.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null

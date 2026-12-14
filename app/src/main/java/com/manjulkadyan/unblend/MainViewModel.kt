@@ -11,8 +11,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.StaticMarkLearner
 import com.manjulkadyan.unblend.core.WatermarkEraser
 import com.manjulkadyan.unblend.ui.ThemeMode
 import kotlinx.coroutines.CancellationException
@@ -31,6 +33,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val context get() = getApplication<Application>()
     private val eraser = WatermarkEraser()
+    private val learner = StaticMarkLearner()
     private val prefs = Prefs(app)
 
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
@@ -43,6 +46,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var batch by mutableStateOf<BatchState?>(null); private set
     var saveSheet by mutableStateOf<SaveRequest?>(null); private set
     var freeLimit by mutableStateOf<SaveRequest?>(null); private set
+    var proSheet by mutableStateOf(false); private set
     var snack by mutableStateOf<Snack?>(null); private set
 
     var theme by mutableStateOf(prefs.theme); private set
@@ -138,9 +142,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             thumb = ImageIo.thumbnail(probe.poster, 192),
         )
         if (probe.rotation % 360 != 0) return base.copy(scan = Scan.CantOpen(R.string.cant_open_rotated))
-        val frames = VideoIo.detectionFrames(context, item.uri, probe.durationMs)
-        val d = if (frames.isEmpty()) null else eraser.detectInFrames(frames)
-        return base.copy(scan = if (d != null) Scan.Found(d) else Scan.NotFound)
+        val sample = VideoIo.sample(context, item.uri, probe.durationMs, probe.width, probe.height)
+        // The sparkle template first, since it restores exactly. Then any still mark the
+        // frames give away, such as the "Veo" word on Gemini videos.
+        val d = sample.mean?.let { eraser.detect(it) }
+        if (d != null) return base.copy(scan = Scan.Found(d))
+        val learned = sample.corners
+            .mapNotNull { c -> learner.learn(c.frames, c.x, c.y) }
+            .minByOrNull { it.edgeRatio }
+        return base.copy(scan = if (learned != null) Scan.Found(null, learned.mark) else Scan.NotFound)
     }
 
     private inline fun replace(id: Long, f: (Item) -> Item) {
@@ -185,8 +195,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Image: the cached copy. Video: the poster frame with the same removal applied. */
     private fun cleanedPreview(item: Item, original: Bitmap, c: Cleaned): Bitmap {
         if (item.kind == Kind.IMAGE) return ImageIo.readCache(c.file)
-        val d = item.detection ?: return original
-        return ImageIo.toBitmap(eraser.remove(ImageIo.toRgb(original), d).image)
+        val m = item.mark ?: return original
+        val rgb = ImageIo.toRgb(original)
+        m.apply(rgb)
+        return ImageIo.toBitmap(rgb)
     }
 
     private fun closeEditor() {
@@ -237,14 +249,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun removeMark() {
         val e = editor ?: return
         val item = item(e.id) ?: return
-        val d = item.detection ?: return
+        val m = item.mark ?: return
         val base = e.current ?: return
         editor = e.copy(working = true, progress = if (item.kind == Kind.VIDEO) 0f else null)
         editorJob = viewModelScope.launch {
             val result = runCatching {
-                if (item.kind == Kind.VIDEO) removeVideo(item, d) { p -> editor = editor?.copy(progress = p) }
+                if (item.kind == Kind.VIDEO) removeVideo(item, m) { p -> editor = editor?.copy(progress = p) }
                     .let { c -> Version(withContext(Dispatchers.Default) { cleanedPreview(item, base.image, c) }, c) }
-                else withContext(Dispatchers.Default) { heavy.withPermit { removeImage(item, base.image, d, e.versions.size) } }
+                else withContext(Dispatchers.Default) {
+                    heavy.withPermit { removeImage(item, base.image, item.detection!!, e.versions.size) }
+                }
             }
             val cur = editor ?: return@launch
             result.onSuccess { v -> pushVersion(cur, v) }
@@ -276,11 +290,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     @OptIn(UnstableApi::class)
-    private suspend fun removeVideo(item: Item, d: Detection, onProgress: (Float) -> Unit): Cleaned {
+    private suspend fun removeVideo(item: Item, m: OverlayMark, onProgress: (Float) -> Unit): Cleaned {
         val out = File(File(context.cacheDir, "cleaned"), "item${item.id}.mp4")
-        VideoRemover.remove(context, item.uri, d, out, onProgress)
-        val changed = com.manjulkadyan.unblend.core.AlphaUnblender.effectiveAlpha(d).count { it > 0f }
-        return Cleaned(out, Removal.Method.EXACT, changed, 0, Region(d.x, d.y, d.size, d.size), BooleanArray(d.size * d.size))
+        VideoRemover.remove(context, item.uri, m, out, onProgress)
+        // A learned shape is itself an estimate, so the result is never called exact.
+        val method = if (m.learned) Removal.Method.PARTLY_ESTIMATED else Removal.Method.EXACT
+        return Cleaned(out, method, m.coverage, 0, m.region, BooleanArray(m.width * m.height))
     }
 
     // Brush
@@ -396,15 +411,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         batchJob = viewModelScope.launch {
             for (id in ids) {
                 val item = item(id) ?: continue
-                val d = item.detection ?: continue
+                val m = item.mark ?: continue
+                val d = item.detection
                 batch = batch?.copy(current = id, currentProgress = 0f)
                 val result = runCatching {
                     if (item.kind == Kind.VIDEO) {
-                        removeVideo(item, d) { p -> batch = batch?.copy(currentProgress = p) }
+                        removeVideo(item, m) { p -> batch = batch?.copy(currentProgress = p) }
                     } else withContext(Dispatchers.Default) {
                         heavy.withPermit {
                             val bmp = ImageIo.decode(context.contentResolver, item.uri)
-                            val v = removeImage(item, bmp, d, 1)
+                            val v = removeImage(item, bmp, d!!, 1)
                             bmp.recycle(); v.image.recycle()
                             v.cleaned!!
                         }
@@ -524,7 +540,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissFreeLimit() { freeLimit = null }
 
     /** Billing and ads are not wired yet. Test builds simulate them so the flow can be tried. */
-    fun unlockPro() {
+    fun openProSheet() { proSheet = true }
+    fun dismissProSheet() { proSheet = false }
+
+    fun unlockPro(@Suppress("UNUSED_PARAMETER") plan: ProPlan) {
+        proSheet = false
         if (BuildConfig.DEBUG) {
             prefs.pro = true; pro = true
             snack = Snack.Message(R.string.debug_pro_on)

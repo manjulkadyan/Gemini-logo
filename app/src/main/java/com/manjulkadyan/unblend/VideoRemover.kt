@@ -13,7 +13,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
-import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.OverlayMark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -28,7 +28,7 @@ object VideoRemover {
     suspend fun remove(
         context: Context,
         source: Uri,
-        detection: Detection,
+        mark: OverlayMark,
         output: File,
         onProgress: (Float) -> Unit,
     ): File = withContext(Dispatchers.Main) {
@@ -53,7 +53,7 @@ object VideoRemover {
                 })
                 .build()
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source))
-                .setEffects(Effects(emptyList(), listOf(UnblendEffect(detection))))
+                .setEffects(Effects(emptyList(), listOf(UnblendEffect(mark))))
                 .build()
             val holder = ProgressHolder()
             poll = Runnable {

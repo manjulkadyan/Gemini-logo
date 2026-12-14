@@ -83,8 +83,9 @@
     <string name="match_cropped">Matched the Gemini template at %1$d × %1$d px, moved by a crop. Unblend can reverse the blend and restore these pixels exactly.</string>
     <string name="match_resized">Matched the Gemini template at %1$d × %1$d px in a resized copy. Unblend reverses the blend and fills the resampled edges by estimate.</string>
     <string name="match_video">Matched the Gemini template at %1$d × %1$d px in every frame. Unblend reverses the blend in each frame and keeps the sound.</string>
+    <string name="match_video_learned">Found a still mark of %1$d × %2$d px that stays put while the video moves. Unblend learned its shape from the frames and reverses the blend in each one, keeping the sound.</string>
     <string name="no_mark_body">Unblend looked for the marks it knows, at every size and position. If you can see a mark, brush over it and Unblend fills it by estimate.</string>
-    <string name="no_mark_body_video">Unblend looked for the marks it knows in this video and found none. Brushing works on images only.</string>
+    <string name="no_mark_body_video">Unblend looked for the marks it knows and for any mark that stays put while the video moves, and found none. A video shot without camera or scene movement can hide its mark this way. Brushing works on images only.</string>
     <string name="remove_mark">Remove mark</string>
     <string name="brush_the_mark">Brush the mark</string>
     <string name="brush_hint">Paint over the mark. Unblend fills only what you brush.</string>
@@ -112,6 +113,7 @@
     <string name="removed_partly_body">This copy was resized, so %1$s of %2$s pixels were filled by estimate. Check the blue area before you save.</string>
     <string name="removed_estimated">Filled by estimate</string>
     <string name="removed_estimated_body">%1$s pixels were filled by estimate from their surroundings. Check the blue area before you save.</string>
+    <string name="removed_video_learned_body">The mark was removed from every frame using the shape Unblend learned from this video, so faint traces can remain on busy backgrounds. Play the saved copy to check it.</string>
     <string name="removed_video_body">The mark was removed from every frame by reversing the blend. Play the saved copy to check it.</string>
     <string name="legend_exact">Restored exactly</string>
     <string name="legend_estimate">Filled by estimate</string>
@@ -185,10 +187,21 @@
         <item quantity="other">Free saves start again at midnight. Your %d cleaned files stay here until then.</item>
     </plurals>
     <string name="unlock_pro">Unlock Pro</string>
-    <!-- Placeholder until Play Billing is set up and a price is chosen. -->
-    <string name="pro_price" translatable="false">₹199</string>
-    <string name="unlock_pro_for">Unlock Pro for %1$s</string>
-    <string name="pro_terms">One payment, not a subscription. No ads, no daily limit.</string>
+    <!-- US prices. Play Billing will show the local price for each plan once it is set up. -->
+    <string name="price_monthly" translatable="false">$1</string>
+    <string name="price_yearly" translatable="false">$7</string>
+    <string name="price_lifetime" translatable="false">$15</string>
+    <string name="plan_monthly">Monthly</string>
+    <string name="plan_monthly_detail">%1$s a month</string>
+    <string name="plan_yearly">Yearly</string>
+    <string name="plan_yearly_detail">%1$s a year, 42%% less than monthly</string>
+    <string name="plan_lifetime">Lifetime</string>
+    <string name="plan_lifetime_detail">%1$s once, not a subscription</string>
+    <string name="unlock_pro_monthly">Unlock Pro for %1$s a month</string>
+    <string name="unlock_pro_yearly">Unlock Pro for %1$s a year</string>
+    <string name="unlock_pro_lifetime">Unlock Pro for %1$s</string>
+    <string name="pro_terms">No ads and no daily limit. Cancel a monthly or yearly plan any time in Google Play.</string>
+    <string name="pro_sheet_body">No ads and no daily limit on saves. Pick a plan.</string>
     <string name="watch_ad">Watch an ad to save 1 copy</string>
     <string name="purchases_not_ready">Purchases aren’t set up in this build yet.</string>
     <string name="ads_not_ready">Ads aren’t set up in this build yet.</string>
@@ -212,7 +225,7 @@
     <string name="what_unblend_changes">What Unblend changes</string>
     <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It leaves invisible watermarks, such as SynthID, and Content Credentials in the file. Everything runs on this phone, and no image is uploaded.</string>
     <string name="unblend_pro">Unblend Pro</string>
-    <string name="pro_row_body">No ads and no daily limit. One payment of %1$s.</string>
+    <string name="pro_row_body">No ads and no daily limit. From %1$s a month.</string>
     <string name="pro_active">Pro is active. No ads and no daily limit.</string>
     <string name="restore_purchase">Restore purchase</string>
     <string name="version">Version %s</string>

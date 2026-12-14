@@ -64,6 +64,7 @@ fun UnblendApp(vm: MainViewModel) {
     }
     vm.saveSheet?.let { SaveSheet(vm, it) }
     vm.freeLimit?.let { FreeLimitSheet(vm, it) }
+    if (vm.proSheet) ProSheet(vm)
 }
 
 @Composable

@@ -7,6 +7,9 @@ import java.time.LocalDate
 enum class FormatPref { SAME, JPEG, PNG }
 enum class NamePref { SUFFIX, SAME }
 
+/** Pro plans. Prices live in string resources until Play Billing supplies local ones. */
+enum class ProPlan { MONTHLY, YEARLY, LIFETIME }
+
 /** Small settings store. Free saves reset at local midnight. */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("unblend", Context.MODE_PRIVATE)
