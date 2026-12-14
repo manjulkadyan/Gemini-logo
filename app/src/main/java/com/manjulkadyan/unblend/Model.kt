@@ -3,6 +3,7 @@ package com.manjulkadyan.unblend
 import android.graphics.Bitmap
 import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
 import java.io.File
@@ -12,7 +13,13 @@ enum class Kind { IMAGE, VIDEO }
 /** What the scan found in a file. */
 sealed interface Scan {
     data object Checking : Scan
-    data class Found(val detection: Detection) : Scan
+    /**
+     * [mark] is what gets removed. [detection] is set when the Gemini sparkle template
+     * matched; it is null for a mark learned from a video's own frames.
+     */
+    data class Found(val detection: Detection?, val mark: OverlayMark) : Scan {
+        constructor(d: Detection) : this(d, OverlayMark.from(d))
+    }
     data object NotFound : Scan
     data class CantOpen(val reason: Int) : Scan
 }
@@ -46,6 +53,7 @@ data class Item(
     val savedUri: Uri? = null,
 ) {
     val detection: Detection? get() = (scan as? Scan.Found)?.detection
+    val mark: OverlayMark? get() = (scan as? Scan.Found)?.mark
     val isJpeg: Boolean get() = mime == "image/jpeg"
 }
 

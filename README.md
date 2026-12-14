@@ -66,7 +66,8 @@ UNBLEND_SAMPLES=/path/to/images UNBLEND_OUT=/tmp/out ./gradlew :core:test --test
 ## Not in this version
 
 - Play Billing and AdMob. The Pro and "watch an ad" buttons are in place; release builds say they are
-  not set up yet, debug builds simulate them so the flow can be tried. Free saves: 3 a day.
+  not set up yet, debug builds simulate them so the flow can be tried. Free saves: 3 a day. Pro plans:
+  $1 a month, $7 a year or $15 lifetime.
 - Templates for other AI tools' visible marks.
 - Brushing on video, and an on-device ML inpainting model for large brushed areas.
 

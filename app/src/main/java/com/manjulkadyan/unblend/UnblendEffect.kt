@@ -13,26 +13,26 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 import com.manjulkadyan.unblend.core.AlphaUnblender
-import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.OverlayMark
 
 /**
- * Reverses the logo blend on every video frame, on the GPU. The per-pixel blend
- * strength comes from the same alpha map and fitted gain the photo path uses.
+ * Reverses the mark's blend on every video frame, on the GPU. The per-pixel blend
+ * strength comes from the sparkle template or from the shape learned from the frames.
  */
 @UnstableApi
-class UnblendEffect(private val detection: Detection) : GlEffect {
+class UnblendEffect(private val mark: OverlayMark) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram =
-        UnblendShaderProgram(detection, useHdr)
+        UnblendShaderProgram(mark, useHdr)
 }
 
 @UnstableApi
 private class UnblendShaderProgram(
-    private val d: Detection,
+    private val m: OverlayMark,
     useHdr: Boolean,
 ) : BaseGlShaderProgram(/* useHighPrecisionColorComponents = */ useHdr, /* texturePoolCapacity = */ 1) {
 
     private val program: GlProgram = createProgram()
-    private val alphaTex: Int = createAlphaTexture(d)
+    private val alphaTex: Int = createAlphaTexture(m)
     private var frameW = 0
     private var frameH = 0
 
@@ -49,9 +49,9 @@ private class UnblendShaderProgram(
     }
 
     /** Uploads the packed blend strengths as a small nearest-sampled texture. */
-    private fun createAlphaTexture(d: Detection): Int {
-        val packed = AlphaUnblender.packAlpha(AlphaUnblender.effectiveAlpha(d))
-        val bmp = Bitmap.createBitmap(packed, d.size, d.size, Bitmap.Config.ARGB_8888)
+    private fun createAlphaTexture(m: OverlayMark): Int {
+        val packed = AlphaUnblender.packAlpha(m.alpha)
+        val bmp = Bitmap.createBitmap(packed, m.width, m.height, Bitmap.Config.ARGB_8888)
         val ids = IntArray(1)
         GLES20.glGenTextures(1, ids, 0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
@@ -81,7 +81,7 @@ private class UnblendShaderProgram(
             program.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
             program.setSamplerTexIdUniform("uAlphaSampler", alphaTex, 1)
             program.setFloatsUniform("uFrameSize", floatArrayOf(frameW.toFloat(), frameH.toFloat()))
-            program.setFloatsUniform("uRect", floatArrayOf(d.x.toFloat(), d.y.toFloat(), d.size.toFloat(), 0f))
+            program.setFloatsUniform("uRect", floatArrayOf(m.x.toFloat(), m.y.toFloat(), m.width.toFloat(), m.height.toFloat()))
             program.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GlUtil.checkGlError()
@@ -122,7 +122,7 @@ varying vec2 vTexSamplingCoord;
 void main() {
   vec4 c = texture2D(uTexSampler, vTexSamplingCoord);
   vec2 px = vec2(vTexSamplingCoord.x * uFrameSize.x, (1.0 - vTexSamplingCoord.y) * uFrameSize.y);
-  vec2 local = (px - uRect.xy) / uRect.z;
+  vec2 local = (px - uRect.xy) / uRect.zw;
   if (local.x >= 0.0 && local.y >= 0.0 && local.x < 1.0 && local.y < 1.0) {
     vec4 t = texture2D(uAlphaSampler, local);
     float a = (t.r * 255.0 + t.g) / 255.0;

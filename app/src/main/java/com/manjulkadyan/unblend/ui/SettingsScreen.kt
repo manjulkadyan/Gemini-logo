@@ -70,7 +70,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 if (vm.pro) {
                     SettingRow(stringResource(R.string.unblend_pro), stringResource(R.string.pro_active), null)
                 } else {
-                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, stringResource(R.string.pro_price)), vm::unlockPro)
+                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, stringResource(R.string.price_monthly)), vm::openProSheet)
                 }
                 Hairline(Modifier.padding(start = Space.l))
                 SettingRow(stringResource(R.string.restore_purchase), null, vm::restorePurchase)

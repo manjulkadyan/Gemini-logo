@@ -37,6 +37,7 @@ import com.manjulkadyan.unblend.FormatPref
 import com.manjulkadyan.unblend.ImageIo
 import com.manjulkadyan.unblend.Kind
 import com.manjulkadyan.unblend.MainViewModel
+import com.manjulkadyan.unblend.ProPlan
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.SaveRequest
 
@@ -146,22 +147,55 @@ fun SaveSheet(vm: MainViewModel, req: SaveRequest) {
     }
 }
 
+/** Monthly, yearly or lifetime, with the matching unlock button. Yearly is preselected. */
+@Composable
+private fun PlanPicker(vm: MainViewModel) {
+    val c = Ub.colors
+    var plan by remember { mutableStateOf(ProPlan.YEARLY) }
+    val monthly = stringResource(R.string.price_monthly)
+    val yearly = stringResource(R.string.price_yearly)
+    val lifetime = stringResource(R.string.price_lifetime)
+    RadioRow(stringResource(R.string.plan_monthly), stringResource(R.string.plan_monthly_detail, monthly), plan == ProPlan.MONTHLY) { plan = ProPlan.MONTHLY }
+    RadioRow(stringResource(R.string.plan_yearly), stringResource(R.string.plan_yearly_detail, yearly), plan == ProPlan.YEARLY) { plan = ProPlan.YEARLY }
+    RadioRow(stringResource(R.string.plan_lifetime), stringResource(R.string.plan_lifetime_detail, lifetime), plan == ProPlan.LIFETIME) { plan = ProPlan.LIFETIME }
+    Spacer(Modifier.height(Space.m))
+    PrimaryButton(
+        when (plan) {
+            ProPlan.MONTHLY -> stringResource(R.string.unlock_pro_monthly, monthly)
+            ProPlan.YEARLY -> stringResource(R.string.unlock_pro_yearly, yearly)
+            ProPlan.LIFETIME -> stringResource(R.string.unlock_pro_lifetime, lifetime)
+        },
+        { vm.unlockPro(plan) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock,
+    )
+    Spacer(Modifier.height(Space.s))
+    Text(stringResource(R.string.pro_terms), style = Ub.type.bodySm, color = c.inkMuted)
+}
+
 @Composable
 fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
     val c = Ub.colors
-    val price = stringResource(R.string.pro_price)
     UbSheet(vm::dismissFreeLimit) {
         Text(stringResource(R.string.free_used_title), style = Ub.type.title, color = c.ink)
         Spacer(Modifier.height(Space.s))
         Text(pluralStringResource(R.plurals.free_used_body, req.ids.size, req.ids.size), style = Ub.type.body, color = c.inkMuted)
-        Spacer(Modifier.height(Space.xl))
-        PrimaryButton(stringResource(R.string.unlock_pro_for, price), vm::unlockPro, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
-        Spacer(Modifier.height(Space.s))
-        Text(stringResource(R.string.pro_terms), style = Ub.type.bodySm, color = c.inkMuted)
+        Spacer(Modifier.height(Space.m))
+        PlanPicker(vm)
         Spacer(Modifier.height(Space.l))
         SecondaryButton(stringResource(R.string.watch_ad), vm::watchAd, Modifier.fillMaxWidth(), icon = R.drawable.ic_play)
         Spacer(Modifier.height(Space.s))
         QuietButton(stringResource(R.string.not_now), vm::dismissFreeLimit, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+fun ProSheet(vm: MainViewModel) {
+    val c = Ub.colors
+    UbSheet(vm::dismissProSheet) {
+        Text(stringResource(R.string.unblend_pro), style = Ub.type.title, color = c.ink)
+        Spacer(Modifier.height(Space.s))
+        Text(stringResource(R.string.pro_sheet_body), style = Ub.type.body, color = c.inkMuted)
+        Spacer(Modifier.height(Space.m))
+        PlanPicker(vm)
     }
 }
 

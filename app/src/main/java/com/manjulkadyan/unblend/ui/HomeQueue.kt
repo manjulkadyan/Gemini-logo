@@ -195,10 +195,10 @@ fun ItemStatus(item: Item, skippedText: Boolean = false) {
             Scan.Checking -> StatusLine(R.drawable.ic_find, stringResource(R.string.status_checking), c.inkMuted)
             is Scan.Found -> StatusLine(
                 R.drawable.ic_find,
-                when (s.detection.match) {
+                when (s.detection?.match) {
                     Detection.Match.RESIZED -> stringResource(R.string.status_found_resized)
                     Detection.Match.CROPPED -> stringResource(R.string.status_found_cropped)
-                    Detection.Match.ORIGINAL -> stringResource(R.string.status_found_at, placeLabel(s.detection.place(item.width, item.height)))
+                    else -> stringResource(R.string.status_found_at, placeLabel(placeOf(s.mark.region, item.width, item.height)))
                 },
                 c.mark,
             )
