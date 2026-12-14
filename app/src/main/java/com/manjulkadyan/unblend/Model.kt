@@ -17,8 +17,13 @@ sealed interface Scan {
      * [mark] is what gets removed. [detection] is set when the Gemini sparkle template
      * matched; it is null for a mark learned from a video's own frames.
      */
-    data class Found(val detection: Detection?, val mark: OverlayMark) : Scan {
-        constructor(d: Detection) : this(d, OverlayMark.from(d))
+    data class Found(
+        val detection: Detection?,
+        val mark: OverlayMark,
+        /** Every place the template matched, likeliest first. [detection] is one of them. */
+        val candidates: List<Detection> = listOfNotNull(detection),
+    ) : Scan {
+        constructor(d: Detection, all: List<Detection> = listOf(d)) : this(d, OverlayMark.from(d), all)
     }
     data object NotFound : Scan
     data class CantOpen(val reason: Int) : Scan
@@ -51,10 +56,33 @@ data class Item(
     val scan: Scan = Scan.Checking,
     val cleaned: Cleaned? = null,
     val savedUri: Uri? = null,
+    /** Hints about how this copy was made, for the re-compression warning. */
+    val source: SourceInfo = SourceInfo(),
+    /** True when removal would have looked worse, so the original was kept. */
+    val keptOriginal: Boolean = false,
 ) {
     val detection: Detection? get() = (scan as? Scan.Found)?.detection
     val mark: OverlayMark? get() = (scan as? Scan.Found)?.mark
     val isJpeg: Boolean get() = mime == "image/jpeg"
+}
+
+/**
+ * How a file was probably made. A copy that went through a screenshot, a messenger or a
+ * lossy re-save no longer holds the exact pixels the mark was blended onto.
+ */
+data class SourceInfo(
+    /** Estimated JPEG quality, null for other formats. */
+    val jpegQuality: Int? = null,
+    val screenshot: Boolean = false,
+    /** Name of the messaging app the file came through, if its name or folder says so. */
+    val messenger: String? = null,
+) {
+    val recompressed: Boolean get() = jpegQuality != null && jpegQuality < MIN_GOOD_QUALITY
+
+    companion object {
+        /** Below this a JPEG was most likely re-saved after Gemini made it. */
+        const val MIN_GOOD_QUALITY = 90
+    }
 }
 
 sealed interface Screen {
@@ -98,16 +126,36 @@ data class BatchState(
     val currentProgress: Float = 0f,
     val finished: Set<Long> = emptySet(),
     val failed: Set<Long> = emptySet(),
+    /** Files where removal would have looked worse, so nothing changed. */
+    val kept: Set<Long> = emptySet(),
     val running: Boolean = true,
     val stopped: Boolean = false,
 )
 
-/** Pending save, kept while the sheet or the free-limit sheet is open. */
-data class SaveRequest(val ids: List<Long>, val format: FormatPref)
+/** What happens to a cleaned file when it leaves the app. */
+enum class Export { SAVE, SHARE, COPY }
+
+/**
+ * Ready-to-post shapes, width to height. A centre crop is taken when saving. [PHONE]
+ * uses this phone's screen, for a wallpaper.
+ */
+enum class CropPreset(val w: Int, val h: Int) {
+    ORIGINAL(0, 0), SQUARE(1, 1), POST(4, 5), STORY(9, 16), PHONE(0, 0),
+}
+
+/** Pending save, share or copy, kept while the sheet or the free-limit sheet is open. */
+data class SaveRequest(
+    val ids: List<Long>,
+    val format: FormatPref,
+    val action: Export = Export.SAVE,
+    val crop: CropPreset = CropPreset.ORIGINAL,
+)
 
 sealed interface Snack {
     data class Saved(val count: Int, val folder: String, val open: Uri?, val openMime: String?) : Snack
     data class SaveFailed(val name: String, val storageFull: Boolean, val needBytes: Long, val retry: SaveRequest) : Snack
     data class Message(val text: Int) : Snack
     data class RemoveFailed(val name: String) : Snack
+    /** The removal would have looked worse than the mark, so the original was kept. */
+    data class KeptOriginal(val name: String) : Snack
 }

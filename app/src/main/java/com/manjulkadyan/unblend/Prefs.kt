@@ -35,6 +35,21 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("has_saved", false)
         set(v) = sp.edit().putBoolean("has_saved", v).apply()
 
+    /** Copies saved, shared or copied over the app's lifetime. Drives the review prompt. */
+    var totalExports: Int
+        get() = sp.getInt("total_exports", 0)
+        set(v) = sp.edit().putInt("total_exports", v).apply()
+
+    /** The in-app review is asked for at most once. */
+    var reviewAsked: Boolean
+        get() = sp.getBoolean("review_asked", false)
+        set(v) = sp.edit().putBoolean("review_asked", v).apply()
+
+    /** Notification permission is asked for at most once, before the first background run. */
+    var notificationsAsked: Boolean
+        get() = sp.getBoolean("notifications_asked", false)
+        set(v) = sp.edit().putBoolean("notifications_asked", v).apply()
+
     fun savesLeftToday(): Int {
         if (pro) return Int.MAX_VALUE
         val today = LocalDate.now().toString()

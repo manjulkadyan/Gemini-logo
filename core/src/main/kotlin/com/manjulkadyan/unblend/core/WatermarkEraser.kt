@@ -39,6 +39,9 @@ class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetecto
 
     fun detect(image: RgbImage): Detection? = detector.detect(image)
 
+    /** Every distinct place the logo may be, likeliest first. The first is [detect]'s answer. */
+    fun detectAll(image: RgbImage): List<Detection> = detector.detectAll(image)
+
     /**
      * Detects a static logo across video frames. Averaging the frames keeps the logo
      * sharp while moving content washes out, so weak marks become easy to find.

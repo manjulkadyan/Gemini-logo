@@ -31,6 +31,11 @@ android {
 
     kotlinOptions { jvmTarget = "17" }
 
+    // Lists English, Korean, Vietnamese and Hindi in the phone's per-app language setting.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -57,6 +62,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Google Play's in-app review prompt. It talks to the Play Store app, not the network.
+    implementation("com.google.android.play:review-ktx:2.0.2")
 
     // Video: frame-by-frame removal on the GPU, sound kept as is.
     val media3 = "1.5.1"

@@ -52,6 +52,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.foreground = true
+    }
+
+    override fun onStop() {
+        AppVisibility.foreground = false
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
@@ -59,9 +69,17 @@ class MainActivity : ComponentActivity() {
 
     private fun handleShare(intent: Intent?) {
         intent ?: return
+        // Reopened from Recents: the files were handled when the app first got them.
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
         val uris: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(intent.streamExtra())
             Intent.ACTION_SEND_MULTIPLE -> intent.streamListExtra()
+            // Gallery "Edit" and "Open with".
+            Intent.ACTION_EDIT, Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Launchers.ACTION_PICK -> {
+                vm.requestPicker()
+                emptyList()
+            }
             else -> emptyList()
         }
         vm.add(uris)
