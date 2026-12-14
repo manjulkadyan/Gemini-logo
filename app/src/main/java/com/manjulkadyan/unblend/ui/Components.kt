@@ -276,17 +276,20 @@ fun ThinProgress(progress: Float, modifier: Modifier = Modifier, height: Dp = 2.
     }
 }
 
-/** Placeholder row for the empty home list. */
+/** Placeholder row for the empty home list: square thumb and two plain bars. */
 @Composable
-fun SkeletonRow(modifier: Modifier = Modifier) {
+fun SkeletonRow(titleWidth: Float = 0.6f, detailWidth: Float = 0.4f, modifier: Modifier = Modifier) {
     val c = Ub.colors
-    Row(modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(Modifier.size(Size.thumb).background(c.sunken))
         Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
-            Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(ControlShape).background(c.sunken))
+            Box(Modifier.fillMaxWidth(titleWidth).height(12.dp).background(c.sunken))
             Spacer(Modifier.height(Space.s))
-            Box(Modifier.fillMaxWidth(0.4f).height(10.dp).clip(ControlShape).background(c.sunken))
+            Box(Modifier.fillMaxWidth(detailWidth).height(10.dp).background(c.sunken))
         }
     }
 }
