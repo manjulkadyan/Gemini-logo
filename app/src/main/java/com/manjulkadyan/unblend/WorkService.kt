@@ -39,20 +39,28 @@ object WorkProgress {
     @Volatile var finished: Finished? = null
         private set
 
+    /** Id of the run that owns the notification. A newer run takes it over. */
+    private var current = 0L
+
+    /** Starts a run and returns its id, which [update] and [end] must pass back. */
     @Synchronized
-    fun start(context: Context, status: Status) {
+    fun start(context: Context, status: Status): Long {
+        current++
         finished = null
         _status.value = status
         runCatching { ContextCompat.startForegroundService(context, Intent(context, WorkService::class.java)) }
-    }
-
-    fun update(status: Status) {
-        if (_status.value != null) _status.value = status
+        return current
     }
 
     @Synchronized
-    fun end(cleaned: Int) {
-        if (_status.value == null) return
+    fun update(run: Long, status: Status) {
+        if (run == current && _status.value != null) _status.value = status
+    }
+
+    /** Ends [run]. A run that was already replaced by a newer one changes nothing. */
+    @Synchronized
+    fun end(run: Long, cleaned: Int) {
+        if (run != current || _status.value == null) return
         finished = Finished(cleaned)
         _status.value = null
     }

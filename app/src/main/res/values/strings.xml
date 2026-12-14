@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Unblend</string>
+    <string name="app_name" translatable="false">Unblend</string>
     <string name="share_label">Remove mark with Unblend</string>
 
     <!-- Common -->
@@ -259,8 +259,8 @@
     <string name="language_follows_phone">Follows the phone’s language</string>
     <string name="clear_recent">Clear recent results</string>
     <string name="clear_recent_detail">Removes the list on the home screen. Saved copies stay in the gallery.</string>
-    <string name="format_png">PNG</string>
-    <string name="format_jpeg">JPEG</string>
+    <string name="format_png" translatable="false">PNG</string>
+    <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="what_unblend_changes">What Unblend changes</string>
     <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It leaves invisible watermarks, such as SynthID, and Content Credentials in the file. Everything runs on this phone, and no image is uploaded.</string>
     <string name="unblend_pro">Unblend Pro</string>

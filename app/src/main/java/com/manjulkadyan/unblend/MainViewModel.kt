@@ -291,16 +291,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = item.mark ?: return
         val base = e.current ?: return
         editor = e.copy(working = true, progress = if (item.kind == Kind.VIDEO) 0f else null)
-        if (item.kind == Kind.VIDEO) {
+        val run = if (item.kind == Kind.VIDEO) {
             maybeAskNotifications()
             WorkProgress.start(context, WorkProgress.Status(0, 1, 0f, item.name))
-        }
+        } else 0L
         var videoDone = false
         editorJob = viewModelScope.launch {
             val result = runCatching {
                 if (item.kind == Kind.VIDEO) removeVideo(item, m) { p ->
                     editor = editor?.copy(progress = p)
-                    WorkProgress.update(WorkProgress.Status(0, 1, p, item.name))
+                    WorkProgress.update(run, WorkProgress.Status(0, 1, p, item.name))
                 }
                     .let { c -> Version(withContext(Dispatchers.Default) { cleanedPreview(item, base.image, c) }, c) }
                 else withContext(Dispatchers.Default) {
@@ -326,7 +326,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
         }
         // Runs however the job ends, including when the editor is closed mid-way.
-        if (item.kind == Kind.VIDEO) editorJob?.invokeOnCompletion { WorkProgress.end(if (videoDone) 1 else 0) }
+        if (item.kind == Kind.VIDEO) editorJob?.invokeOnCompletion { WorkProgress.end(run, if (videoDone) 1 else 0) }
     }
 
     private fun pushVersion(e: EditorState, v: Version) {
@@ -472,10 +472,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         batchJob?.cancel()
         // A batch of one image is over in a second: no notification for that.
         val background = ids.size > 1 || ids.any { item(it)?.kind == Kind.VIDEO }
-        if (background) {
+        val run = if (background) {
             maybeAskNotifications()
             WorkProgress.start(context, WorkProgress.Status(0, ids.size, 0f, item(ids[0])?.name.orEmpty()))
-        }
+        } else 0L
         var cleanedCount = 0
         batchJob = viewModelScope.launch {
             for ((index, id) in ids.withIndex()) {
@@ -483,13 +483,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val m = item.mark ?: continue
                 val d = item.detection
                 batch = batch?.copy(current = id, currentProgress = 0f)
-                WorkProgress.update(WorkProgress.Status(index, ids.size, 0f, item.name))
+                WorkProgress.update(run, WorkProgress.Status(index, ids.size, 0f, item.name))
                 // Success holds the cleaned copy, or null when the smear guard kept the original.
                 val result = runCatching {
                     if (item.kind == Kind.VIDEO) {
                         removeVideo(item, m) { p ->
                             batch = batch?.copy(currentProgress = p)
-                            WorkProgress.update(WorkProgress.Status(index, ids.size, p, item.name))
+                            WorkProgress.update(run, WorkProgress.Status(index, ids.size, p, item.name))
                         }
                     } else withContext(Dispatchers.Default) {
                         heavy.withPermit {
@@ -522,7 +522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 backStack = backStack.dropLast(1) + Screen.Results
             }
         }
-        if (background) batchJob?.invokeOnCompletion { WorkProgress.end(cleanedCount) }
+        if (background) batchJob?.invokeOnCompletion { WorkProgress.end(run, cleanedCount) }
     }
 
     fun stopBatch() {
