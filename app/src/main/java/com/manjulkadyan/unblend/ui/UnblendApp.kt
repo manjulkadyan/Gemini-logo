@@ -26,9 +26,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -50,6 +55,17 @@ fun UnblendApp(vm: MainViewModel) {
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
 
     BackHandler(enabled = vm.backStack.size > 1) { vm.back() }
+
+    // Compose gives the first button focus when a screen opens, which draws a grey box.
+    // Clear it on touch screens. A keyboard or D-pad still moves focus as usual.
+    val focus = LocalFocusManager.current
+    val input = LocalInputModeManager.current
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(vm.screen, windowFocused) {
+        if (!windowFocused) return@LaunchedEffect
+        withFrameNanos { }
+        if (input.inputMode == InputMode.Touch) focus.clearFocus(force = true)
+    }
 
     Box(Modifier.fillMaxSize().background(c.ground)) {
         when (val s = vm.screen) {

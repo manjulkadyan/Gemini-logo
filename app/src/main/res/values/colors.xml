@@ -8,4 +8,8 @@
     <color name="mark_disc">#FFB0102C</color>
     <color name="mark_squares">#FF0A58A8</color>
     <color name="mark_line">#FF171717</color>
+    <!-- Launcher icon: always the light version. The Pixel launcher ignores night resources. -->
+    <color name="launcher_mark_disc">#FFB0102C</color>
+    <color name="launcher_mark_squares">#FF0A58A8</color>
+    <color name="launcher_mark_line">#FF171717</color>
 </resources>

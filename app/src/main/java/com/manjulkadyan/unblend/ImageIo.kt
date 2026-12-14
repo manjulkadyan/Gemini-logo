@@ -58,15 +58,34 @@ object ImageIo {
         )
     }
 
+    /**
+     * The real file name. Asks for OpenableColumns.DISPLAY_NAME first, then the MediaStore
+     * name columns. The picker can hide the name behind its media number, so a bare number
+     * counts as no name. The URI path is the last resort.
+     */
     fun displayName(resolver: ContentResolver, uri: Uri): String {
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) {
-                val name = c.getString(0)
-                if (!name.isNullOrBlank()) return name
-            }
+        val columns = arrayOf(
+            OpenableColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.TITLE,
+        ).distinct()
+        var numbered: String? = null
+        for (column in columns) {
+            val name = queryString(resolver, uri, column) ?: continue
+            if (isMediaNumber(name)) numbered = numbered ?: name else return name
         }
-        return uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "image"
+        return numbered ?: uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "image"
     }
+
+    private fun queryString(resolver: ContentResolver, uri: Uri, column: String): String? = runCatching {
+        resolver.query(uri, arrayOf(column), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.ifBlank { null } else null
+        }
+    }.getOrNull()
+
+    /** True for names like 1000025274 or 1000025274.mp4, which are MediaStore numbers. */
+    internal fun isMediaNumber(name: String): Boolean =
+        name.substringBeforeLast('.').let { it.length >= 6 && it.all(Char::isDigit) }
 
     fun fileSize(resolver: ContentResolver, uri: Uri): Long {
         resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
