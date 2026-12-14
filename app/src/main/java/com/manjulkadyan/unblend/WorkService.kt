@@ -22,7 +22,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 /** What long-running work is doing right now, shared by the view model and [WorkService]. */
@@ -94,7 +93,8 @@ class WorkService : Service() {
         }
         if (watcher == null) {
             watcher = scope.launch {
-                WorkProgress.status.conflate().collect { s ->
+                // A StateFlow hands a slow collector only the latest value.
+                WorkProgress.status.collect { s ->
                     if (s == null) {
                         finish()
                         return@collect
