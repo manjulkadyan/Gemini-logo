@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-20.69 -20.69 89.38 89.38">
+  <!-- Unblend icon, colour version on dark. The mark is 116/216 of the icon, centered. -->
+  <rect x="-20.69" y="-20.69" width="89.38" height="89.38" fill="#1a1a1a"/>
+  <path fill="#ff6b81" d="M22 6.11 A18 18 0 0 0 22 41.89 Z"/>
+  <path fill="#7ab4f0" d="M26 7h4v4h-4zM26 13h4v4h-4zM26 19h4v4h-4zM26 25h4v4h-4zM26 31h4v4h-4zM26 37h4v4h-4zM32 13h4v4h-4zM32 19h4v4h-4zM32 25h4v4h-4zM32 31h4v4h-4zM38 19h4v4h-4zM38 25h4v4h-4z"/>
+  <rect fill="#ededed" x="23.25" y="1" width="1.5" height="46"/>
+</svg>
