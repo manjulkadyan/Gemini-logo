@@ -139,6 +139,7 @@ fun ResultsScreen(vm: MainViewModel) {
                             Text(savesAs(item, vm.format), style = Ub.type.bodySm, color = c.inkMuted)
                             Spacer(Modifier.height(Space.xs))
                             ItemStatus(item)
+                            SaveMark(vm, item, Modifier.padding(top = Space.xs))
                         } else {
                             Text(stringResource(R.string.not_changed), style = Ub.type.bodySm, color = c.inkMuted)
                             Spacer(Modifier.height(Space.xs))
@@ -151,15 +152,15 @@ fun ResultsScreen(vm: MainViewModel) {
         }
         Column(Modifier.fillMaxWidth().background(c.surface)) {
             Hairline()
-            Row(
-                Modifier.navigationBarsPadding().padding(Space.l),
-                horizontalArrangement = Arrangement.spacedBy(Space.s),
-            ) {
+            Column(Modifier.navigationBarsPadding().padding(Space.l)) {
+            if (cleaned.isNotEmpty()) QuotaBar(vm, cleaned.map { it.id })
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 SecondaryButton(stringResource(R.string.review_each), vm::reviewEach, Modifier.weight(1f), enabled = cleaned.isNotEmpty())
                 PrimaryButton(
                     pluralStringResource(R.plurals.save_copies, cleaned.size, cleaned.size),
                     { vm.requestSave(cleaned.map { it.id }) }, Modifier.weight(1f), enabled = cleaned.isNotEmpty(),
                 )
+            }
             }
         }
     }

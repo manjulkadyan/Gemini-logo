@@ -179,6 +179,7 @@ fun QueueScreen(vm: MainViewModel, onPick: () -> Unit) {
         LazyColumn(Modifier.weight(1f)) {
             items(items, key = { it.id }) { item ->
                 QueueRow(
+                    vm = vm,
                     item = item,
                     onClick = { vm.openEditor(item.id) },
                     onRemove = { vm.removeItem(item.id) },
@@ -197,6 +198,7 @@ fun QueueScreen(vm: MainViewModel, onPick: () -> Unit) {
                     )
                     Spacer(Modifier.height(Space.m))
                 }
+                if (pending == 0 && cleaned > 0) QuotaBar(vm, vm.cleanedIds)
                 when {
                     pending > 0 -> PrimaryButton(pluralStringResource(R.plurals.remove_marks, pending, pending), vm::startBatch, Modifier.fillMaxWidth())
                     cleaned > 0 -> PrimaryButton(pluralStringResource(R.plurals.save_copies, cleaned, cleaned), { vm.requestSave(vm.cleanedIds) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_save)
@@ -228,7 +230,7 @@ fun Thumb(item: Item, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun QueueRow(item: Item, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun QueueRow(vm: MainViewModel, item: Item, onClick: () -> Unit, onRemove: () -> Unit) {
     val c = Ub.colors
     val clickable = item.scan is Scan.Found || item.scan is Scan.NotFound
     Row(
@@ -244,6 +246,7 @@ private fun QueueRow(item: Item, onClick: () -> Unit, onRemove: () -> Unit) {
             if (item.width > 0) Text(itemDetails(item), style = Ub.type.bodySm, color = c.inkMuted)
             Spacer(Modifier.height(Space.xs))
             ItemStatus(item)
+            SaveMark(vm, item, Modifier.padding(top = Space.xs))
             val scan = item.scan
             if (scan is Scan.CantOpen) {
                 Text(stringResource(scan.reason), style = Ub.type.bodySm, color = c.inkMuted)

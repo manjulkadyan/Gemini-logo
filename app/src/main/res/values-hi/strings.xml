@@ -210,7 +210,6 @@
     <string name="unlock_pro_lifetime">%1$s में Pro अनलॉक करें</string>
     <string name="pro_terms">कोई विज्ञापन नहीं और कोई रोज़ की सीमा नहीं। महीने या साल का प्लान Google Play में कभी भी रद्द करें।</string>
     <string name="pro_sheet_body">कोई विज्ञापन नहीं और सेव करने की कोई रोज़ की सीमा नहीं। एक प्लान चुनें।</string>
-    <string name="watch_ad">1 कॉपी सेव करने के लिए विज्ञापन देखें</string>
     <string name="purchases_not_ready">इस बिल्ड में अभी खरीदारी सेट नहीं है।</string>
     <string name="ads_not_ready">इस बिल्ड में अभी विज्ञापन सेट नहीं हैं।</string>
     <string name="pro_welcome">Pro में आपका स्वागत है। कोई विज्ञापन नहीं और कोई रोज़ की सीमा नहीं।</string>
@@ -223,7 +222,6 @@
     <string name="privacy_options">निजता के विकल्प</string>
     <string name="privacy_options_detail">विज्ञापन आपके डेटा का इस्तेमाल कैसे करें, यह बदलें</string>
     <string name="debug_pro_on">टेस्ट बिल्ड: Pro चालू किया।</string>
-    <string name="debug_ad_granted">टेस्ट बिल्ड: 1 और सेव जोड़ा गया।</string>
     <string name="saving">सेव करना</string>
     <string name="save_to">कहां सेव करें</string>
     <string name="save_to_value">Pictures/Unblend, वीडियो Movies/Unblend में</string>
@@ -258,4 +256,32 @@
     <string name="channel_work">निशान हटाए जा रहे हैं</string>
     <string name="work_progress">%2$d में से %1$d, %3$s</string>
     <string name="work_done_body">जांचने और सेव करने के लिए टैप करें।</string>
+    <plurals name="watch_ad_all">
+        <item quantity="one">1 विज्ञापन देखें और %d कॉपी सेव करें</item>
+        <item quantity="other">1 विज्ञापन देखें और सभी %d सेव करें</item>
+    </plurals>
+    <string name="watch_ad_some">1 विज्ञापन देखें और %2$d में से %1$d सेव करें</string>
+    <string name="ad_loading">विज्ञापन लोड हो रहा है…</string>
+    <string name="limit_progress">%2$d में से %1$d सेव हुईं। %3$d बाकी हैं।</string>
+    <string name="status_save_waiting">बाकी है</string>
+    <plurals name="quota_chip">
+        <item quantity="one">आज %d मुफ़्त सेव बाकी है</item>
+        <item quantity="other">आज %d मुफ़्त सेव बाकी हैं</item>
+    </plurals>
+    <string name="quota_chip_none">आज कोई मुफ़्त सेव बाकी नहीं</string>
+    <plurals name="save_split">
+        <item quantity="one">%1$d मुफ़्त, %2$d के लिए %3$s चाहिए</item>
+        <item quantity="other">%1$d मुफ़्त, %2$d के लिए %3$s चाहिए</item>
+    </plurals>
+    <plurals name="save_split_wait">
+        <item quantity="one">%1$d अभी मुफ़्त, %2$d आधी रात तक रुकेगी</item>
+        <item quantity="other">%1$d अभी मुफ़्त, %2$d आधी रात तक रुकेंगी</item>
+    </plurals>
+    <plurals name="ads_count">
+        <item quantity="one">%d विज्ञापन</item>
+        <item quantity="other">%d विज्ञापन</item>
+    </plurals>
+    <string name="upsell_last_free">यह आज का आखिरी मुफ़्त सेव था। Pro में सेव की कोई सीमा नहीं है।</string>
+    <string name="upsell_batch">एक साथ कई फ़ाइलें सेव कर रहे हैं? Pro में न रोज़ की सीमा है, न विज्ञापन।</string>
+    <string name="see_pro">Pro देखें</string>
 </resources>

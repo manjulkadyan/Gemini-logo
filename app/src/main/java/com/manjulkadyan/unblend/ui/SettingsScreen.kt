@@ -32,6 +32,7 @@ import com.manjulkadyan.unblend.NamePref
 import com.manjulkadyan.unblend.ProPlan
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.monetize.Ads
+import com.manjulkadyan.unblend.monetize.PaywallSource
 import com.manjulkadyan.unblend.monetize.findActivity
 import java.util.Locale
 
@@ -107,7 +108,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     SettingRow(stringResource(R.string.unblend_pro), stringResource(R.string.pro_active), null)
                 } else if (vm.paywallEnabled) {
                     val monthly = vm.prices[ProPlan.MONTHLY] ?: stringResource(R.string.price_monthly)
-                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, monthly), vm::openProSheet)
+                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, monthly), { vm.openProSheet(PaywallSource.SETTINGS) })
                 }
                 Hairline(Modifier.padding(start = Space.l))
                 SettingRow(stringResource(R.string.restore_purchase), null, vm::restorePurchase)

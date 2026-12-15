@@ -201,7 +201,6 @@
     <string name="unlock_pro_lifetime">Mở khóa Pro với %1$s</string>
     <string name="pro_terms">Không quảng cáo, không giới hạn mỗi ngày. Hủy gói tháng hoặc năm bất cứ lúc nào trên Google Play.</string>
     <string name="pro_sheet_body">Không quảng cáo, không giới hạn lượt lưu mỗi ngày. Hãy chọn một gói.</string>
-    <string name="watch_ad">Xem quảng cáo để lưu 1 bản sao</string>
     <string name="purchases_not_ready">Bản dựng này chưa thiết lập mua hàng.</string>
     <string name="ads_not_ready">Bản dựng này chưa thiết lập quảng cáo.</string>
     <string name="pro_welcome">Chào mừng bạn đến với Pro. Không quảng cáo, không giới hạn mỗi ngày.</string>
@@ -214,7 +213,6 @@
     <string name="privacy_options">Tùy chọn quyền riêng tư</string>
     <string name="privacy_options_detail">Thay đổi cách quảng cáo dùng dữ liệu của bạn</string>
     <string name="debug_pro_on">Bản thử nghiệm: đã bật Pro.</string>
-    <string name="debug_ad_granted">Bản thử nghiệm: đã thêm 1 lượt lưu.</string>
     <string name="saving">Lưu</string>
     <string name="save_to">Lưu vào</string>
     <string name="save_to_value">Pictures/Unblend, video trong Movies/Unblend</string>
@@ -249,4 +247,27 @@
     <string name="channel_work">Đang xóa dấu</string>
     <string name="work_progress">%1$d / %2$d, %3$s</string>
     <string name="work_done_body">Nhấn để kiểm tra và lưu.</string>
+    <plurals name="watch_ad_all">
+        <item quantity="other">Xem 1 quảng cáo để lưu cả %d tệp</item>
+    </plurals>
+    <string name="watch_ad_some">Xem 1 quảng cáo để lưu %1$d trên %2$d tệp</string>
+    <string name="ad_loading">Đang tải quảng cáo…</string>
+    <string name="limit_progress">Đã lưu %1$d trên %2$d. %3$d đang chờ.</string>
+    <string name="status_save_waiting">Đang chờ</string>
+    <plurals name="quota_chip">
+        <item quantity="other">Còn %d lượt lưu miễn phí hôm nay</item>
+    </plurals>
+    <string name="quota_chip_none">Hôm nay đã hết lượt lưu miễn phí</string>
+    <plurals name="save_split">
+        <item quantity="other">%1$d miễn phí, %2$d cần %3$s</item>
+    </plurals>
+    <plurals name="save_split_wait">
+        <item quantity="other">%1$d miễn phí ngay, %2$d chờ đến nửa đêm</item>
+    </plurals>
+    <plurals name="ads_count">
+        <item quantity="other">%d quảng cáo</item>
+    </plurals>
+    <string name="upsell_last_free">Đó là lượt lưu miễn phí cuối cùng hôm nay. Pro lưu không giới hạn.</string>
+    <string name="upsell_batch">Lưu nhiều tệp cùng lúc? Pro không giới hạn mỗi ngày và không có quảng cáo.</string>
+    <string name="see_pro">Xem Pro</string>
 </resources>

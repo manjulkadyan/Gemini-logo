@@ -54,6 +54,10 @@ object Billing {
             Purchases.configure(PurchasesConfiguration.Builder(context, key).build())
             Purchases.sharedInstance.updatedCustomerInfoListener =
                 com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener { apply(it) }
+            // Links RevenueCat purchases to the same Analytics user, when Firebase runs too.
+            Telemetry.appInstanceId { id ->
+                runCatching { Purchases.sharedInstance.setFirebaseAppInstanceID(id) }
+            }
         }.onFailure(Telemetry::recordError)
     }
 
@@ -74,6 +78,18 @@ object Billing {
         }
     }
 
+    /** The price of [plan] as an amount and an ISO currency code, for purchase events. */
+    fun priceOf(plan: ProPlan): Pair<Double, String>? {
+        val p = packageOf(plan)?.product?.price ?: return null
+        return p.amountMicros / 1_000_000.0 to p.currencyCode
+    }
+
+    private fun packageOf(plan: ProPlan): Package? = when (plan) {
+        ProPlan.MONTHLY -> offering?.monthly
+        ProPlan.YEARLY -> offering?.annual
+        ProPlan.LIFETIME -> offering?.lifetime
+    }
+
     sealed interface Result {
         data object Purchased : Result
         data object Cancelled : Result
@@ -84,11 +100,7 @@ object Billing {
     suspend fun purchase(activity: Activity, plan: ProPlan): Result {
         if (!ready) return Result.NotAvailable
         if (offering == null) refresh()
-        val pkg: Package = when (plan) {
-            ProPlan.MONTHLY -> offering?.monthly
-            ProPlan.YEARLY -> offering?.annual
-            ProPlan.LIFETIME -> offering?.lifetime
-        } ?: return Result.NotAvailable
+        val pkg: Package = packageOf(plan) ?: return Result.NotAvailable
         return try {
             val r = Purchases.sharedInstance.awaitPurchase(PurchaseParams.Builder(activity, pkg).build())
             apply(r.customerInfo)
@@ -114,16 +126,21 @@ object Billing {
 
     /** Debug builds without a RevenueCat key: turns Pro on so the paid flow can be tried. */
     fun debugGrant() {
-        if (BuildConfig.DEBUG) setPro(true)
+        if (BuildConfig.DEBUG) setPro(true, ProPlan.YEARLY)
     }
 
     private fun apply(info: CustomerInfo) {
-        setPro(info.entitlements.active.containsKey(ENTITLEMENT))
+        val ent = info.entitlements.active[ENTITLEMENT]
+        val plan = ent?.productIdentifier?.let { id ->
+            ProPlan.entries.firstOrNull { packageOf(it)?.product?.id?.substringBefore(':') == id.substringBefore(':') }
+        }
+        setPro(ent != null, plan)
     }
 
-    private fun setPro(v: Boolean) {
+    private fun setPro(v: Boolean, plan: ProPlan? = null) {
         prefs.pro = v
         _pro.value = v
         Telemetry.setPro(v)
+        Telemetry.userProperty("plan", if (!v) "none" else plan?.name?.lowercase() ?: "unknown")
     }
 }

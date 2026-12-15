@@ -201,7 +201,6 @@
     <string name="unlock_pro_lifetime">%1$s에 Pro 잠금 해제</string>
     <string name="pro_terms">광고 없음, 하루 제한 없음. 월간 또는 연간 플랜은 Google Play에서 언제든지 해지할 수 있습니다.</string>
     <string name="pro_sheet_body">광고도 없고 하루 저장 제한도 없습니다. 플랜을 선택하세요.</string>
-    <string name="watch_ad">광고 보고 사본 1개 저장</string>
     <string name="purchases_not_ready">이 빌드에서는 아직 구매가 설정되지 않았습니다.</string>
     <string name="ads_not_ready">이 빌드에서는 아직 광고가 설정되지 않았습니다.</string>
     <string name="pro_welcome">Pro를 시작했습니다. 광고 없음, 하루 제한 없음.</string>
@@ -214,7 +213,6 @@
     <string name="privacy_options">개인 정보 보호 옵션</string>
     <string name="privacy_options_detail">광고가 내 데이터를 사용하는 방식 변경</string>
     <string name="debug_pro_on">테스트 빌드: Pro를 켰습니다.</string>
-    <string name="debug_ad_granted">테스트 빌드: 저장 1회를 추가했습니다.</string>
     <string name="saving">저장</string>
     <string name="save_to">저장 위치</string>
     <string name="save_to_value">Pictures/Unblend, 동영상은 Movies/Unblend</string>
@@ -249,4 +247,27 @@
     <string name="channel_work">마크 지우는 중</string>
     <string name="work_progress">%2$d개 중 %1$d번째, %3$s</string>
     <string name="work_done_body">탭해서 확인하고 저장하세요.</string>
+    <plurals name="watch_ad_all">
+        <item quantity="other">광고 1개 보고 %d개 모두 저장</item>
+    </plurals>
+    <string name="watch_ad_some">광고 1개 보고 %2$d개 중 %1$d개 저장</string>
+    <string name="ad_loading">광고 불러오는 중…</string>
+    <string name="limit_progress">%2$d개 중 %1$d개 저장됨. %3$d개 대기 중.</string>
+    <string name="status_save_waiting">대기 중</string>
+    <plurals name="quota_chip">
+        <item quantity="other">오늘 남은 무료 저장 %d회</item>
+    </plurals>
+    <string name="quota_chip_none">오늘 남은 무료 저장 없음</string>
+    <plurals name="save_split">
+        <item quantity="other">무료 %1$d개, %2$d개는 %3$s 필요</item>
+    </plurals>
+    <plurals name="save_split_wait">
+        <item quantity="other">지금 무료 %1$d개, %2$d개는 자정까지 대기</item>
+    </plurals>
+    <plurals name="ads_count">
+        <item quantity="other">광고 %d개</item>
+    </plurals>
+    <string name="upsell_last_free">오늘의 마지막 무료 저장이었습니다. Pro는 제한 없이 저장합니다.</string>
+    <string name="upsell_batch">여러 개를 한 번에 저장하나요? Pro는 하루 제한과 광고가 없습니다.</string>
+    <string name="see_pro">Pro 보기</string>
 </resources>

@@ -2,7 +2,11 @@ package com.manjulkadyan.unblend.monetize
 
 import android.app.Activity
 import android.app.Application
+import android.app.KeyguardManager
+import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -12,6 +16,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.OnPaidEventListener
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
@@ -28,7 +33,7 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * AdMob: a banner on home, an interstitial after a batch, a rewarded ad for one extra save and
+ * AdMob: a banner on home, an interstitial after a batch, a rewarded ad that unlocks waiting saves and
  * an app open ad when the app comes back. Nothing loads before the consent check, and nothing
  * shows to Pro users. Remote Config can turn each format off.
  */
@@ -60,22 +65,36 @@ object Ads {
     @Volatile private var skipNextAppOpen = false
     private var backgroundAt = 0L
     private var current: WeakReference<Activity> = WeakReference(null)
+    /** The activity in [current] is resumed now, not only started. */
+    @Volatile private var resumed = false
+    /** The app came back after [MIN_AWAY_MS]. Show the app open ad at the next resume. */
+    @Volatile private var appOpenDue = false
 
     private val noAds: Boolean get() = Billing.pro.value
 
     fun init(application: Application) {
         app = application
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityResumed(a: Activity) { current = WeakReference(a) }
+            override fun onActivityResumed(a: Activity) {
+                current = WeakReference(a)
+                resumed = true
+                // Process onStart runs before this and uses the flag on a real return. If the app
+                // never stopped (an ad or a picker on top), the flag is stale: clear it here.
+                skipNextAppOpen = false
+                if (appOpenDue) showAppOpen()
+            }
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
             override fun onActivityStarted(a: Activity) {}
-            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityPaused(a: Activity) { if (current.get() === a) resumed = false }
             override fun onActivityStopped(a: Activity) {}
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
             override fun onActivityDestroyed(a: Activity) {}
         })
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) { backgroundAt = SystemClock.elapsedRealtime() }
+            override fun onStop(owner: LifecycleOwner) {
+                backgroundAt = SystemClock.elapsedRealtime()
+                appOpenDue = false
+            }
             override fun onStart(owner: LifecycleOwner) { onForeground() }
         })
     }
@@ -147,8 +166,11 @@ object Ads {
     private fun loadInterstitial() {
         if (interstitial != null) return
         InterstitialAd.load(app, BuildConfig.ADMOB_INTERSTITIAL, request(), object : InterstitialAdLoadCallback() {
-            override fun onAdLoaded(ad: InterstitialAd) { interstitial = ad }
-            override fun onAdFailedToLoad(e: LoadAdError) { interstitial = null }
+            override fun onAdLoaded(ad: InterstitialAd) {
+                ad.onPaidEventListener = paid("interstitial", ad.adUnitId)
+                interstitial = ad
+            }
+            override fun onAdFailedToLoad(e: LoadAdError) { interstitial = null; loadFailed("interstitial", e) }
         })
     }
 
@@ -170,8 +192,14 @@ object Ads {
     private fun loadRewarded() {
         if (rewarded != null) return
         RewardedAd.load(app, BuildConfig.ADMOB_REWARDED, request(), object : RewardedAdLoadCallback() {
-            override fun onAdLoaded(ad: RewardedAd) { rewarded = ad; _rewardedReady.value = true }
-            override fun onAdFailedToLoad(e: LoadAdError) { rewarded = null; _rewardedReady.value = false }
+            override fun onAdLoaded(ad: RewardedAd) {
+                ad.onPaidEventListener = paid("rewarded", ad.adUnitId)
+                rewarded = ad; _rewardedReady.value = true
+            }
+            override fun onAdFailedToLoad(e: LoadAdError) {
+                rewarded = null; _rewardedReady.value = false
+                loadFailed("rewarded", e)
+            }
         })
     }
 
@@ -184,7 +212,11 @@ object Ads {
         val ad = rewarded ?: run { loadRewarded(); return false }
         rewarded = null
         _rewardedReady.value = false
-        ad.fullScreenContentCallback = fullScreen("rewarded") { loadRewarded(); onClosed() }
+        ad.fullScreenContentCallback = fullScreen("rewarded") {
+            // Counts toward the interstitial gap, so two full-screen ads never run back to back.
+            lastInterstitialAt = SystemClock.elapsedRealtime()
+            loadRewarded(); onClosed()
+        }
         showing = true
         ad.show(activity) { onReward() }
         return true
@@ -195,8 +227,11 @@ object Ads {
     private fun loadAppOpen() {
         if (appOpen != null && !appOpenExpired()) return
         AppOpenAd.load(app, BuildConfig.ADMOB_APP_OPEN, request(), object : AppOpenAd.AppOpenAdLoadCallback() {
-            override fun onAdLoaded(ad: AppOpenAd) { appOpen = ad; appOpenLoadedAt = SystemClock.elapsedRealtime() }
-            override fun onAdFailedToLoad(e: LoadAdError) { appOpen = null }
+            override fun onAdLoaded(ad: AppOpenAd) {
+                ad.onPaidEventListener = paid("app_open", ad.adUnitId)
+                appOpen = ad; appOpenLoadedAt = SystemClock.elapsedRealtime()
+            }
+            override fun onAdFailedToLoad(e: LoadAdError) { appOpen = null; loadFailed("app_open", e) }
         })
     }
 
@@ -210,7 +245,27 @@ object Ads {
         if (backgroundAt == 0L) return
         val away = SystemClock.elapsedRealtime() - backgroundAt
         if (skip || away < MIN_AWAY_MS || noAds || showing || suppressAppOpen || !RemoteFlags.appOpenEnabled) return
+        appOpenDue = true
+        // The process starts before the activity resumes, so this usually waits for onActivityResumed.
+        if (resumed) showAppOpen()
+    }
+
+    /**
+     * Shows the app open ad only on a resumed activity and only when the lock screen is gone.
+     * AdMob treats an ad behind the lock screen as an ad in the background, which is a policy
+     * violation. While the phone is locked the ad stays due, and the resume after unlock shows it.
+     */
+    private fun showAppOpen() {
+        if (!appOpenDue) return
         val activity = current.get() ?: return
+        if (!resumed || activity.isFinishing) return
+        if (keyguardLocked()) {
+            // The unlock animation can still run at resume. Look again shortly, while resumed.
+            main.postDelayed(::showAppOpen, 700)
+            return
+        }
+        appOpenDue = false
+        if (noAds || showing || suppressAppOpen || !RemoteFlags.appOpenEnabled) return
         val ad = appOpen?.takeUnless { appOpenExpired() } ?: return loadAppOpen()
         appOpen = null
         ad.fullScreenContentCallback = fullScreen("app_open") { loadAppOpen() }
@@ -227,9 +282,24 @@ object Ads {
             after()
         }
         override fun onAdFailedToShowFullScreenContent(e: AdError) {
+            Telemetry.event(Ev.AD_SHOW_FAILED, "format" to format, "code" to e.code)
             showing = false
             after()
         }
+    }
+
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+
+    private fun keyguardLocked(): Boolean =
+        (app.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
+
+    private fun loadFailed(format: String, e: LoadAdError) {
+        Telemetry.event(Ev.AD_LOAD_FAILED, "format" to format, "code" to e.code)
+    }
+
+    /** Forwards AdMob's estimated revenue for each impression to Analytics. */
+    fun paid(format: String, unitId: String) = OnPaidEventListener { v ->
+        Telemetry.adImpression(format, unitId, v.valueMicros, v.currencyCode)
     }
 
     /** Coming back from a quick task switch is not a new visit. */

@@ -92,9 +92,10 @@ fun UnblendApp(vm: MainViewModel) {
     // A full-screen ad after a batch save. Ads decides if one is due.
     LaunchedEffect(vm.askInterstitial) {
         if (!vm.askInterstitial) return@LaunchedEffect
-        vm.interstitialShown()
         delay(600)
         (context as? Activity)?.let(com.manjulkadyan.unblend.monetize.Ads::maybeShowInterstitial)
+        // Reset last: the key change cancels this effect, which before cancelled the delay.
+        vm.interstitialShown()
     }
 
     BackHandler(enabled = vm.backStack.size > 1) { vm.back() }
@@ -173,6 +174,11 @@ private fun SnackHost(vm: MainViewModel, modifier: Modifier) {
                 stringResource(R.string.kept_original, middleEllipsis(s.name, 24))
             }
             is Snack.Message -> stringResource(s.text)
+            is Snack.Upsell -> {
+                icon = R.drawable.ic_lock
+                action = stringResource(R.string.see_pro) to { vm.openUpsell(s.source) }
+                stringResource(s.text)
+            }
         }
         Row(
             Modifier.navigationBarsPadding().padding(Space.l).fillMaxWidth()

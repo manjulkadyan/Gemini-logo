@@ -155,6 +155,8 @@ sealed interface Snack {
     data class Saved(val count: Int, val folder: String, val open: Uri?, val openMime: String?) : Snack
     data class SaveFailed(val name: String, val storageFull: Boolean, val needBytes: Long, val retry: SaveRequest) : Snack
     data class Message(val text: Int) : Snack
+    /** A soft Pro offer with a button that opens the paywall from [source]. */
+    data class Upsell(val text: Int, val source: String) : Snack
     data class RemoveFailed(val name: String) : Snack
     /** The removal would have looked worse than the mark, so the original was kept. */
     data class KeptOriginal(val name: String) : Snack

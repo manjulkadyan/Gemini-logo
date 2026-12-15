@@ -14,7 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.AdView
 import com.manjulkadyan.unblend.BuildConfig
 
@@ -36,6 +38,13 @@ fun HomeBanner(modifier: Modifier = Modifier) {
         AdView(context).apply {
             adUnitId = BuildConfig.ADMOB_BANNER
             setAdSize(AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, width))
+            onPaidEventListener = Ads.paid("banner", BuildConfig.ADMOB_BANNER)
+            adListener = object : AdListener() {
+                override fun onAdImpression() { Telemetry.event(Ev.BANNER_IMPRESSION) }
+                override fun onAdFailedToLoad(e: LoadAdError) {
+                    Telemetry.event(Ev.AD_LOAD_FAILED, "format" to "banner", "code" to e.code)
+                }
+            }
             loadAd(com.google.android.gms.ads.AdRequest.Builder().build())
         }
     }

@@ -2,6 +2,8 @@ package com.manjulkadyan.unblend.monetize
 
 import android.content.Context
 import android.os.Bundle
+import android.util.Log
+import com.manjulkadyan.unblend.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -27,7 +29,13 @@ object Telemetry {
     }
 
     fun event(name: String, vararg params: Pair<String, Any>) {
+        if (BuildConfig.DEBUG) Log.d(TAG, "event $name ${params.joinToString { "${it.first}=${it.second}" }}")
         val a = analytics ?: return
+        val b = bundle(*params)
+        runCatching { a.logEvent(name, b) }
+    }
+
+    private fun bundle(vararg params: Pair<String, Any>): Bundle {
         val b = Bundle()
         for ((k, v) in params) when (v) {
             is Int -> b.putLong(k, v.toLong())
@@ -37,12 +45,47 @@ object Telemetry {
             is Boolean -> b.putLong(k, if (v) 1 else 0)
             else -> b.putString(k, v.toString())
         }
-        runCatching { a.logEvent(name, b) }
+        return b
     }
 
     fun setPro(pro: Boolean) {
-        runCatching { analytics?.setUserProperty("pro", pro.toString()) }
+        userProperty("pro", pro.toString())
+        customKey("pro", pro.toString())
     }
+
+    fun userProperty(name: String, value: String?) {
+        if (BuildConfig.DEBUG) Log.d(TAG, "user_property $name=$value")
+        runCatching { analytics?.setUserProperty(name, value) }
+    }
+
+    /** A key on every later crash report, for example the last screen. */
+    fun customKey(key: String, value: String) {
+        if (!firebaseReady) return
+        runCatching { FirebaseCrashlytics.getInstance().setCustomKey(key, value) }
+    }
+
+    /**
+     * Ad revenue from an AdMob paid event, as the Firebase `ad_impression` event, so Analytics
+     * shows ad revenue next to purchases.
+     */
+    fun adImpression(format: String, unitName: String, valueMicros: Long, currency: String) {
+        event(
+            FirebaseAnalytics.Event.AD_IMPRESSION,
+            FirebaseAnalytics.Param.AD_PLATFORM to "admob",
+            FirebaseAnalytics.Param.AD_FORMAT to format,
+            FirebaseAnalytics.Param.AD_UNIT_NAME to unitName,
+            FirebaseAnalytics.Param.VALUE to valueMicros / 1_000_000.0,
+            FirebaseAnalytics.Param.CURRENCY to currency,
+        )
+    }
+
+    /** The Analytics app instance ID, for RevenueCat. Null when Firebase is off. */
+    fun appInstanceId(onResult: (String) -> Unit) {
+        val a = analytics ?: return
+        runCatching { a.appInstanceId.addOnSuccessListener { id -> if (id != null) onResult(id) } }
+    }
+
+    private const val TAG = "UnblendTelemetry"
 
     /** Sends a caught exception that the app recovered from. */
     fun recordError(t: Throwable) {
@@ -70,4 +113,33 @@ object Ev {
     const val RESTORE_COMPLETED = "restore_completed"
     const val REWARDED_EARNED = "rewarded_earned"
     const val AD_SHOWN = "ad_shown"
+    const val AD_LOAD_FAILED = "ad_load_failed"
+    const val AD_SHOW_FAILED = "ad_show_failed"
+    const val BANNER_IMPRESSION = "banner_impression"
+    const val PAYWALL_DISMISSED = "paywall_dismissed"
+    const val PLAN_SELECTED = "plan_selected"
+    const val PURCHASE_NOT_READY = "purchase_not_ready"
+    const val RESTORE_FAILED = "restore_failed"
+    const val REWARDED_OFFERED = "rewarded_offered"
+    const val REWARDED_NOT_READY = "rewarded_not_ready"
+    const val SAVE_FAILED = "save_failed"
+    const val SHARE_FAILED = "share_failed"
+    const val COPY_FAILED = "copy_failed"
+    const val PASTE_FAILED = "paste_failed"
+    const val BRUSH_USED = "brush_used"
+    const val COMPARE_OPENED = "compare_opened"
+    const val SHOW_CHANGES_OPENED = "show_changes_opened"
+    const val UNDO = "undo"
+    const val UPSELL_SHOWN = "upsell_shown"
+}
+
+/** Where a paywall opened from. Sent as the `source` param. */
+object PaywallSource {
+    const val SETTINGS = "settings"
+    const val SAVE_LIMIT = "save_limit"
+    const val SHARE_LIMIT = "share_limit"
+    const val COPY_LIMIT = "copy_limit"
+    const val QUOTA_CHIP = "quota_chip"
+    const val UPSELL_LAST_FREE = "upsell_last_free"
+    const val UPSELL_BATCH = "upsell_batch"
 }

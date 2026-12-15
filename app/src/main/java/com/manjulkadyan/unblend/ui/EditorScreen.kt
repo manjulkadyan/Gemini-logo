@@ -548,6 +548,7 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         }
     }
     Spacer(Modifier.height(Space.m))
+    QuotaBar(vm, listOf(item.id))
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
         UbIconButton(
             R.drawable.ic_eye, stringResource(R.string.show_changes), vm::toggleChanges,

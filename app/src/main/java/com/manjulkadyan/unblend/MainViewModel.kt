@@ -27,6 +27,7 @@ import com.manjulkadyan.unblend.core.WatermarkEraser
 import com.manjulkadyan.unblend.monetize.Ads
 import com.manjulkadyan.unblend.monetize.Billing
 import com.manjulkadyan.unblend.monetize.Ev
+import com.manjulkadyan.unblend.monetize.PaywallSource
 import com.manjulkadyan.unblend.monetize.RemoteFlags
 import com.manjulkadyan.unblend.monetize.Telemetry
 import com.manjulkadyan.unblend.ui.ThemeMode
@@ -60,6 +61,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var saveSheet by mutableStateOf<SaveRequest?>(null); private set
     var freeLimit by mutableStateOf<SaveRequest?>(null); private set
     var proSheet by mutableStateOf(false); private set
+    /** Where the open paywall came from, sent with every paywall and purchase event. */
+    private var paywallSource: String? = null
+    /** The plan picked in the open paywall. */
+    var plan by mutableStateOf(defaultPlan()); private set
+    private var planTouched = false
+    /** Every file of the batch that reached the free limit, so the sheet shows saved and waiting files. */
+    var limitBatch by mutableStateOf(listOf<Long>()); private set
+    /** Files that wait for a free save or an ad. Cleared when they save. */
+    var waiting by mutableStateOf(setOf<Long>()); private set
+    /** Free saves left today. [Int.MAX_VALUE] for Pro. */
+    var savesLeft by mutableStateOf(prefs.savesLeftToday()); private set
     var snack by mutableStateOf<Snack?>(null); private set
 
     var theme by mutableStateOf(prefs.theme); private set
@@ -78,6 +90,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var askNotifications by mutableStateOf(false); private set
     var askReview by mutableStateOf(false); private set
     var askInterstitial by mutableStateOf(false); private set
+    /** A snackbar to show after the current one, for example an upsell after "Saved". */
+    private var nextSnack: Snack? = null
+    private val upsellsShown = HashSet<String>()
+    /** The next save runs on saves from a rewarded ad, so it is not "the last free save". */
+    private var savingOnReward = false
 
     private val recentStore = RecentStore(app)
 
@@ -91,7 +108,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshRecent()
-        viewModelScope.launch { Billing.pro.collect { pro = it } }
+        viewModelScope.launch { Billing.pro.collect { pro = it; refreshQuota() } }
+        Telemetry.userProperty("install_days_bucket", installDaysBucket())
+        Telemetry.customKey("screen", "Home")
         viewModelScope.launch { Billing.prices.collect { prices = it } }
     }
 
@@ -101,6 +120,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun navigate(s: Screen) {
         backStack = backStack + s
+        onScreen()
     }
 
     fun back(): Boolean {
@@ -108,14 +128,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val leaving = backStack.last()
         backStack = backStack.dropLast(1)
         if (leaving is Screen.Editor) closeEditor()
+        onScreen()
         return true
+    }
+
+    /** Crash reports carry the last screen. The free saves count can change at midnight. */
+    private fun onScreen() {
+        Telemetry.customKey("screen", screen::class.simpleName ?: "Unknown")
+        refreshQuota()
     }
 
     fun closeQueue() {
         batchJob?.cancel()
         batch = null
         items = emptyList()
+        waiting = emptySet()
+        limitBatch = emptyList()
         backStack = listOf(Screen.Home)
+        onScreen()
         viewModelScope.launch(Dispatchers.IO) {
             File(context.cacheDir, "cleaned").listFiles()?.forEach { it.delete() }
             File(context.cacheDir, Exporter.PASTE_DIR).listFiles()?.forEach { it.delete() }
@@ -282,16 +312,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setView(view: EditView) {
-        editor = editor?.copy(view = view)
+        val e = editor ?: return
+        if (view == EditView.COMPARE && e.view != EditView.COMPARE) Telemetry.event(Ev.COMPARE_OPENED)
+        editor = e.copy(view = view)
     }
 
     fun toggleChanges() {
         val e = editor ?: return
-        editor = e.copy(view = if (e.view == EditView.CHANGES) EditView.COMPARE else EditView.CHANGES)
+        val open = e.view != EditView.CHANGES
+        if (open) Telemetry.event(Ev.SHOW_CHANGES_OPENED)
+        editor = e.copy(view = if (open) EditView.CHANGES else EditView.COMPARE)
     }
 
     fun undo() {
-        editor?.let { moveTo(it.index - 1) }
+        editor?.let {
+            if (it.index > 0) Telemetry.event(Ev.UNDO)
+            moveTo(it.index - 1)
+        }
     }
 
     fun redo() {
@@ -418,6 +455,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val e = editor ?: return
         val base = e.current ?: return
         if (e.strokes.isEmpty()) return
+        Telemetry.event(Ev.BRUSH_USED, "strokes" to e.strokes.size)
         editor = e.copy(working = true)
         editorJob = viewModelScope.launch {
             val v = withContext(Dispatchers.Default) {
@@ -591,8 +629,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (exported.add(c)) {
             prefs.countSave()
             prefs.totalExports = prefs.totalExports + 1
+            refreshQuota()
         }
     }
+
+    fun refreshQuota() {
+        savesLeft = prefs.savesLeftToday()
+        Telemetry.userProperty(
+            "free_saves_left_bucket",
+            when {
+                savesLeft <= 0 -> "0"
+                savesLeft <= 2 -> "1-2"
+                else -> "3+"
+            },
+        )
+    }
+
+    /** How many of [ids] would use a free save now. Files already shared or copied are free. */
+    fun costOf(ids: List<Long>): Int {
+        if (pro) return 0
+        return ids.count { id -> item(id)?.cleaned?.let(::costsASave) == true }
+    }
+
+    /** Saves one rewarded ad unlocks. */
+    val savesPerAd: Int get() = RemoteFlags.rewardedSavesPerAd
 
     /** Runs a save, share or copy that may have waited on the free-limit sheet. */
     private fun perform(req: SaveRequest) {
@@ -606,6 +666,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun save(req: SaveRequest) {
         // Files already shared or copied are free; the rest use today's saves in order.
         var left = prefs.savesLeftToday()
+        val startLeft = left
+        val onReward = savingOnReward
+        savingOnReward = false
+        // A save after an ad is part of the batch that hit the limit, so the sheet keeps all of it.
+        val batchIds = if (limitBatch.isNotEmpty() && limitBatch.containsAll(req.ids)) limitBatch else req.ids
         val now = ArrayList<Long>()
         val later = ArrayList<Long>()
         for (id in req.ids) {
@@ -617,7 +682,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (now.isEmpty()) {
-            if (later.isNotEmpty()) showFreeLimit(req.copy(ids = later))
+            if (later.isNotEmpty()) showFreeLimit(req.copy(ids = later), batchIds)
             return
         }
         viewModelScope.launch {
@@ -661,6 +726,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (err is CancellationException) throw err
                     val full = err is IOException && err.message?.contains("ENOSPC") == true ||
                         err?.message?.contains("No space", ignoreCase = true) == true
+                    Telemetry.event(Ev.SAVE_FAILED, "reason" to if (full) "storage_full" else if (err is IOException) "io" else "other")
                     snack = Snack.SaveFailed(item.name, full, c.file.length(), req.copy(ids = now.drop(now.indexOf(id)) + later))
                     return@launch
                 }
@@ -670,6 +736,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lastUri = uri
                 lastMime = if (item.kind == Kind.VIDEO) "video/mp4" else "image/*"
                 replace(id) { it.copy(savedUri = uri) }
+                waiting = waiting - id
             }
             if (!hasSaved) { prefs.hasSaved = true; hasSaved = true }
             val folder = when {
@@ -679,9 +746,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             snack = Snack.Saved(saved, folder, if (saved == 1) lastUri else null, lastMime)
             Telemetry.event(Ev.SAVE_COMPLETED, "count" to saved, "videos" to videos, "pro" to pro)
-            if (later.isNotEmpty()) showFreeLimit(req.copy(ids = later))
-            // A full-screen ad after a batch save, never in the middle of one.
-            else if (saved > 1 && !pro) askInterstitial = true
+            if (later.isNotEmpty()) showFreeLimit(req.copy(ids = later), batchIds)
+            else {
+                limitBatch = emptyList()
+                // A full-screen ad after a batch save, never in the middle of one.
+                if (saved > 1 && !pro) askInterstitial = true
+                maybeUpsell(usedLastFree = !onReward && startLeft > 0 && prefs.savesLeftToday() == 0, batchSize = batchIds.size)
+            }
             maybeAskReview()
         }
     }
@@ -709,6 +780,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }.getOrElse { err ->
                 if (err is CancellationException) throw err
+                Telemetry.event(Ev.SHARE_FAILED, "reason" to "stage")
                 snack = Snack.Message(R.string.share_failed)
                 return@launch
             }
@@ -718,6 +790,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Telemetry.event(Ev.SHARE_COMPLETED, "kind" to if (video) "video" else "image")
                 maybeAskReview()
             } catch (_: ActivityNotFoundException) {
+                Telemetry.event(Ev.SHARE_FAILED, "reason" to "no_app")
                 snack = Snack.Message(R.string.no_app_to_share)
             }
         }
@@ -739,6 +812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Exporter.copy(context, uri, name)
             }.onFailure { if (it is CancellationException) throw it }.isSuccess
             if (!ok) {
+                Telemetry.event(Ev.COPY_FAILED, "reason" to "error")
                 snack = Snack.Message(R.string.copy_failed)
                 return@launch
             }
@@ -774,6 +848,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .firstOrNull { u -> runCatching { resolver.getType(u) }.getOrNull()?.startsWith("image/") == true }
         }
         if (uri == null) {
+            Telemetry.event(Ev.PASTE_FAILED, "reason" to "no_image")
             snack = Snack.Message(R.string.paste_nothing)
             return
         }
@@ -798,6 +873,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }.getOrElse { err ->
                 if (err is CancellationException) throw err
+                Telemetry.event(Ev.PASTE_FAILED, "reason" to "read")
                 snack = Snack.Message(R.string.paste_failed)
                 return@launch
             }
@@ -874,39 +950,114 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun dismissFreeLimit() { freeLimit = null }
+    fun dismissFreeLimit() {
+        val req = freeLimit ?: return
+        freeLimit = null
+        limitBatch = emptyList()
+        if (paywallEnabled) logPaywallDismissed(limitSource(req))
+        paywallSource = null
+    }
 
-    private fun showFreeLimit(req: SaveRequest) {
+    private fun limitSource(req: SaveRequest) = when (req.action) {
+        Export.SAVE -> PaywallSource.SAVE_LIMIT
+        Export.SHARE -> PaywallSource.SHARE_LIMIT
+        Export.COPY -> PaywallSource.COPY_LIMIT
+    }
+
+    private fun showFreeLimit(req: SaveRequest, batchIds: List<Long> = req.ids) {
+        val first = freeLimit == null
         freeLimit = req
+        limitBatch = batchIds
+        waiting = waiting + req.ids
         Telemetry.event(Ev.FREE_LIMIT_SHOWN, "count" to req.ids.size)
+        if (paywallEnabled && first) {
+            paywallSource = limitSource(req)
+            plan = defaultPlan(); planTouched = false
+            Telemetry.event(Ev.PAYWALL_SHOWN, "source" to limitSource(req))
+        }
+        if (rewardedEnabled) {
+            Telemetry.event(Ev.REWARDED_OFFERED, "pending" to req.ids.size, "granted" to min(req.ids.size, savesPerAd))
+            if (!rewardedAvailable) Telemetry.event(Ev.REWARDED_NOT_READY, "pending" to req.ids.size)
+        }
     }
 
     fun interstitialShown() { askInterstitial = false }
 
     /** The paywall can be turned off from Remote Config, for example during a store review. */
     val paywallEnabled: Boolean get() = RemoteFlags.paywallEnabled
+    val lifetimeEnabled: Boolean get() = RemoteFlags.lifetimeEnabled
+    val quotaChipEnabled: Boolean get() = RemoteFlags.quotaChipEnabled
 
-    fun openProSheet() {
+    private fun defaultPlan(): ProPlan = when (RemoteFlags.paywallDefaultPlan) {
+        "monthly" -> ProPlan.MONTHLY
+        "lifetime" -> if (RemoteFlags.lifetimeEnabled) ProPlan.LIFETIME else ProPlan.YEARLY
+        else -> ProPlan.YEARLY
+    }
+
+    fun selectPlan(p: ProPlan) {
+        if (p == plan && planTouched) return
+        plan = p
+        planTouched = true
+        Telemetry.event(Ev.PLAN_SELECTED, "plan" to p.name.lowercase(), "source" to (paywallSource ?: "unknown"))
+    }
+
+    fun openProSheet(source: String) {
+        if (pro) return
         proSheet = true
+        paywallSource = source
+        plan = defaultPlan(); planTouched = false
         Ads.suppressAppOpen = true
-        Telemetry.event(Ev.PAYWALL_SHOWN, "from" to "settings")
+        Telemetry.event(Ev.PAYWALL_SHOWN, "source" to source)
     }
 
     fun dismissProSheet() {
+        if (proSheet) logPaywallDismissed(paywallSource ?: "unknown")
         proSheet = false
+        paywallSource = null
         Ads.suppressAppOpen = false
+    }
+
+    private fun logPaywallDismissed(source: String) {
+        Telemetry.event(Ev.PAYWALL_DISMISSED, "source" to source, "plan_selected" to plan.name.lowercase())
+    }
+
+    /** Closes the paywall after a purchase, without a dismissed event. */
+    private fun closePaywalls() {
+        proSheet = false
+        paywallSource = null
+        limitBatch = emptyList()
+        Ads.suppressAppOpen = false
+    }
+
+    /** A soft upsell after the last free save of the day, or after a batch of three or more. */
+    private fun maybeUpsell(usedLastFree: Boolean, batchSize: Int) {
+        if (pro) return
+        val source = when {
+            usedLastFree && RemoteFlags.upsellLastFreeSave -> PaywallSource.UPSELL_LAST_FREE
+            batchSize >= UPSELL_BATCH_SIZE && RemoteFlags.upsellAfterBatch -> PaywallSource.UPSELL_BATCH
+            else -> return
+        }
+        // Once per kind each time the app runs, so it never nags.
+        if (!upsellsShown.add(source)) return
+        Telemetry.event(Ev.UPSELL_SHOWN, "source" to source)
+        val text = if (source == PaywallSource.UPSELL_LAST_FREE) R.string.upsell_last_free else R.string.upsell_batch
+        // After the "Saved" message, so both can be read.
+        nextSnack = Snack.Upsell(text, source)
     }
 
     fun unlockPro(activity: Activity?, plan: ProPlan) {
         val planName = plan.name.lowercase()
+        val source = paywallSource ?: "unknown"
         if (!Billing.ready) {
-            proSheet = false
+            Telemetry.event(Ev.PURCHASE_NOT_READY, "plan" to planName, "source" to source)
             // Debug builds without a RevenueCat key turn Pro on, so the paid flow can be tried.
             if (BuildConfig.DEBUG) {
+                closePaywalls()
                 Billing.debugGrant()
                 snack = Snack.Message(R.string.debug_pro_on)
                 freeLimit?.let { req -> freeLimit = null; perform(req) }
             } else {
+                proSheet = false
                 snack = Snack.Message(R.string.purchases_not_ready)
             }
             return
@@ -915,25 +1066,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         billingBusy = true
         Ads.suppressAppOpen = true
         Ads.skipNextAppOpen()
-        Telemetry.event(Ev.PURCHASE_STARTED, "plan" to planName)
+        val price = Billing.priceOf(plan)
+        val params = buildList<Pair<String, Any>> {
+            add("plan" to planName); add("source" to source)
+            if (price != null) { add("price" to price.first); add("currency" to price.second) }
+        }.toTypedArray()
+        Telemetry.event(Ev.PURCHASE_STARTED, *params)
         viewModelScope.launch {
             val r = Billing.purchase(activity, plan)
             billingBusy = false
             Ads.suppressAppOpen = false
             when (r) {
                 Billing.Result.Purchased -> {
-                    Telemetry.event(Ev.PURCHASE_COMPLETED, "plan" to planName)
-                    proSheet = false
+                    Telemetry.event(Ev.PURCHASE_COMPLETED, *params)
+                    closePaywalls()
                     snack = Snack.Message(R.string.pro_welcome)
                     freeLimit?.let { req -> freeLimit = null; perform(req) }
                 }
-                Billing.Result.Cancelled -> Telemetry.event(Ev.PURCHASE_CANCELLED, "plan" to planName)
+                Billing.Result.Cancelled -> Telemetry.event(Ev.PURCHASE_CANCELLED, *params)
                 Billing.Result.NotAvailable -> {
-                    Telemetry.event(Ev.PURCHASE_FAILED, "plan" to planName, "reason" to "not_available")
+                    Telemetry.event(Ev.PURCHASE_FAILED, *params, "reason" to "not_available")
                     snack = Snack.Message(R.string.plan_not_available)
                 }
                 is Billing.Result.Failed -> {
-                    Telemetry.event(Ev.PURCHASE_FAILED, "plan" to planName, "reason" to "error")
+                    Telemetry.event(Ev.PURCHASE_FAILED, *params, "reason" to "error")
                     snack = Snack.Message(R.string.purchase_failed)
                 }
             }
@@ -942,6 +1098,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restorePurchase() {
         if (!Billing.ready) {
+            if (!pro) Telemetry.event(Ev.PURCHASE_NOT_READY, "source" to "restore")
             snack = Snack.Message(if (pro) R.string.pro_active else R.string.purchases_not_ready)
             return
         }
@@ -950,7 +1107,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val found = Billing.restore()
             billingBusy = false
-            Telemetry.event(Ev.RESTORE_COMPLETED, "found" to (found == true))
+            if (found == null) Telemetry.event(Ev.RESTORE_FAILED)
+            else Telemetry.event(Ev.RESTORE_COMPLETED, "found" to found)
             snack = Snack.Message(
                 when (found) {
                     true -> R.string.pro_active
@@ -964,26 +1122,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** True when the free-limit sheet can offer a rewarded ad. */
     val rewardedEnabled: Boolean get() = RemoteFlags.rewardedEnabled
 
+    /**
+     * True when the watch-ad button can work now. Debug builds without the ad SDK running grant
+     * the reward directly, so the flow can be tried without ads.
+     */
+    val rewardedAvailable: Boolean get() = Ads.rewardedReady.value || (BuildConfig.DEBUG && !Ads.ready.value)
+
+    /**
+     * One rewarded ad unlocks up to [savesPerAd] of the waiting files. They save when the ad
+     * closes, so the "Saved" message is not hidden behind the ad.
+     */
     fun watchAd(activity: Activity?) {
+        val req = freeLimit ?: return
+        val granted = min(req.ids.size, savesPerAd)
         val grant = {
-            prefs.grantBonusSave()
-            Telemetry.event(Ev.REWARDED_EARNED)
-            freeLimit?.let { req ->
-                freeLimit = null
-                perform(req.copy(ids = req.ids.take(1)))
-                if (req.ids.size > 1) freeLimit = req.copy(ids = req.ids.drop(1))
-            }
+            prefs.grantBonusSaves(granted)
+            refreshQuota()
+            Telemetry.event(Ev.REWARDED_EARNED, "granted" to granted)
+            freeLimit = null
+            savingOnReward = true
+            perform(req)
         }
-        if (activity != null && Ads.showRewarded(activity, onReward = { grant() }, onClosed = {})) return
+        var earned = false
+        if (activity != null && Ads.showRewarded(activity, onReward = { earned = true }, onClosed = { if (earned) grant() })) return
         if (BuildConfig.DEBUG && !Ads.ready.value) {
+            // Test builds without the ad SDK: the "Saved" message confirms the grant.
             grant()
-            snack = Snack.Message(R.string.debug_ad_granted)
         } else {
+            Telemetry.event(Ev.REWARDED_NOT_READY, "pending" to req.ids.size)
             snack = Snack.Message(R.string.ad_not_loaded)
         }
     }
 
-    fun dismissSnack() { snack = null }
+    /** Opens the paywall from an upsell snackbar. */
+    fun openUpsell(source: String) {
+        snack = null
+        openProSheet(source)
+    }
+
+    fun dismissSnack() {
+        snack = nextSnack
+        nextSnack = null
+    }
+
+    private fun installDaysBucket(): String {
+        val first = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime }.getOrNull()
+            ?: return "unknown"
+        val days = (System.currentTimeMillis() - first) / 86_400_000L
+        return when {
+            days < 1 -> "0"
+            days < 7 -> "1-6"
+            days < 30 -> "7-29"
+            else -> "30+"
+        }
+    }
 
     /** Shows a message when the phone has no app that can open a web page. */
     fun noBrowser() { snack = Snack.Message(R.string.no_browser) }
@@ -1001,5 +1193,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val MAX_VERSIONS = 5
         const val REVIEW_AFTER = 3
+        const val UPSELL_BATCH_SIZE = 3
     }
 }

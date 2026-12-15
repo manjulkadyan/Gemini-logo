@@ -79,8 +79,17 @@ shows Google's test ads, and Pro cannot be bought (debug builds can turn Pro on 
    | `interstitial_enabled` | true | Full-screen ad after a batch save |
    | `interstitial_min_interval_seconds` | 180 | Minimum time between two interstitials |
    | `app_open_enabled` | true | Ad when the app comes back to the foreground |
-   | `rewarded_enabled` | true | "Watch an ad" button for one extra save |
+   | `rewarded_enabled` | true | "Watch 1 ad" button in the free-saves sheet |
+   | `rewarded_saves_per_ad` | 5 | Waiting saves that one rewarded ad unlocks. One ad unlocks the smaller of this value and the number of waiting files |
    | `paywall_enabled` | true | Pro plans in the free-saves sheet and in Settings |
+   | `quota_chip_enabled` | true | "N free saves left today" chip next to the save buttons. A tap opens the Pro sheet |
+   | `upsell_last_free_save` | true | Snackbar with a Pro offer after the last free save of the day |
+   | `upsell_after_batch` | true | Snackbar with a Pro offer after a batch save of 3 or more files |
+   | `paywall_default_plan` | yearly | Plan selected first in the Pro sheet: `monthly`, `yearly` or `lifetime` |
+   | `lifetime_enabled` | true | Shows the lifetime plan in the Pro sheet |
+
+   The upsells and the chip also need `paywall_enabled`. Each upsell shows at most once each
+   time the app runs.
 
 3. **AdMob.** Create the app and four ad units (banner, interstitial, rewarded, app open) in
    AdMob. Add the IDs to `local.properties`:
@@ -105,6 +114,48 @@ shows Google's test ads, and Pro cannot be bought (debug builds can turn Pro on 
    ```properties
    revenuecat.apiKey=goog_XXXXXXXXXXXXXXXXXXXXXXXX
    ```
+
+### Analytics events
+
+The app sends these events to Firebase Analytics. Events carry counts, kinds and reasons only.
+They never carry a file name, a path or image content. Debug builds also write each event to
+logcat with the tag `UnblendTelemetry`.
+
+| Event | Parameters | When |
+| --- | --- | --- |
+| `image_opened`, `video_opened` | `count` | Files were added |
+| `mark_found`, `no_mark` | `kind`, `exact` | The scan of a file ended |
+| `save_completed` | `count`, `videos`, `pro` | A save ended |
+| `share_completed`, `copy_completed` | `kind` | A share or a copy ended |
+| `batch_completed` | counts | A batch removal ended |
+| `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
+| `brush_used` | `strokes` | The brushed area was filled |
+| `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
+| `free_limit_shown` | `count` | The free-saves sheet opened |
+| `paywall_shown` | `source` | Pro plans showed, in the Pro sheet or in the free-saves sheet |
+| `paywall_dismissed` | `source`, `plan_selected` | Pro plans closed without a purchase |
+| `plan_selected` | `plan`, `source` | A plan was tapped |
+| `purchase_started`, `purchase_completed`, `purchase_cancelled` | `plan`, `source`, `price`, `currency` | Purchase flow |
+| `purchase_failed` | same, plus `reason` | The purchase failed |
+| `purchase_not_ready` | `plan`, `source` | RevenueCat is not set up |
+| `restore_completed` | `found` | A restore ended |
+| `restore_failed` | none | Google Play could not be reached for a restore |
+| `upsell_shown` | `source` | An upsell snackbar showed |
+| `rewarded_offered` | `pending`, `granted` | The free-saves sheet offered a rewarded ad |
+| `rewarded_not_ready` | `pending` | No rewarded ad was loaded |
+| `rewarded_earned` | `granted` | The rewarded ad was watched to the end |
+| `ad_shown` | `format` | A full-screen ad showed |
+| `ad_load_failed`, `ad_show_failed` | `format`, `code` | AdMob error |
+| `banner_impression` | none | The banner recorded an impression |
+| `ad_impression` | `ad_platform`, `ad_format`, `ad_unit_name`, `value`, `currency` | AdMob paid event, for ad revenue |
+
+Values of `source`: `settings`, `save_limit`, `share_limit`, `copy_limit`, `quota_chip`,
+`upsell_last_free`, `upsell_batch`.
+
+User properties: `pro`, `plan`, `free_saves_left_bucket` (`0`, `1-2`, `3+`) and
+`install_days_bucket` (`0`, `1-6`, `7-29`, `30+`). Crashlytics reports carry the keys `pro` and
+`screen`. When Firebase and RevenueCat both run, the app sends the Analytics app instance ID to
+RevenueCat.
 
 CI can pass the same values as environment variables, for example `ADMOB_APPID` and
 `REVENUECAT_APIKEY`.

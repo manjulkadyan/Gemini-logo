@@ -237,7 +237,6 @@
     <string name="unlock_pro_lifetime">Unlock Pro for %1$s</string>
     <string name="pro_terms">No ads and no daily limit. Cancel a monthly or yearly plan any time in Google Play.</string>
     <string name="pro_sheet_body">No ads and no daily limit on saves. Pick a plan.</string>
-    <string name="watch_ad">Watch an ad to save 1 copy</string>
     <string name="purchases_not_ready">Purchases aren’t set up in this build yet.</string>
     <string name="ads_not_ready">Ads aren’t set up in this build yet.</string>
     <string name="pro_welcome">Welcome to Pro. No ads and no daily limit.</string>
@@ -250,7 +249,6 @@
     <string name="privacy_options">Privacy options</string>
     <string name="privacy_options_detail">Change how ads use your data</string>
     <string name="debug_pro_on">Test build: Pro turned on.</string>
-    <string name="debug_ad_granted">Test build: 1 extra save added.</string>
 
     <!-- Settings -->
     <string name="saving">Saving</string>
@@ -291,4 +289,33 @@
     <string name="channel_work">Removing marks</string>
     <string name="work_progress">%1$d of %2$d, %3$s</string>
     <string name="work_done_body">Tap to check and save them.</string>
+    <!-- Batch unlock, quota chip and upsells -->
+    <plurals name="watch_ad_all">
+        <item quantity="one">Watch 1 ad to save %d copy</item>
+        <item quantity="other">Watch 1 ad to save all %d</item>
+    </plurals>
+    <string name="watch_ad_some">Watch 1 ad to save %1$d of %2$d</string>
+    <string name="ad_loading">Ad loading…</string>
+    <string name="limit_progress">%1$d of %2$d saved. %3$d waiting.</string>
+    <string name="status_save_waiting">Waiting</string>
+    <plurals name="quota_chip">
+        <item quantity="one">%d free save left today</item>
+        <item quantity="other">%d free saves left today</item>
+    </plurals>
+    <string name="quota_chip_none">No free saves left today</string>
+    <plurals name="save_split">
+        <item quantity="one">%1$d free, %2$d needs %3$s</item>
+        <item quantity="other">%1$d free, %2$d need %3$s</item>
+    </plurals>
+    <plurals name="save_split_wait">
+        <item quantity="one">%1$d free now, %2$d waits until midnight</item>
+        <item quantity="other">%1$d free now, %2$d wait until midnight</item>
+    </plurals>
+    <plurals name="ads_count">
+        <item quantity="one">%d ad</item>
+        <item quantity="other">%d ads</item>
+    </plurals>
+    <string name="upsell_last_free">That was today’s last free save. Pro saves with no limit.</string>
+    <string name="upsell_batch">Saving many at once? Pro has no daily limit and no ads.</string>
+    <string name="see_pro">See Pro</string>
 </resources>

@@ -64,9 +64,11 @@ class Prefs(context: Context) {
         sp.edit().putInt("saves_used", sp.getInt("saves_used", 0) + 1).apply()
     }
 
-    fun grantBonusSave() {
+    /** Adds [n] saves for today, after a rewarded ad. */
+    fun grantBonusSaves(n: Int) {
+        if (n <= 0) return
         rollDay()
-        sp.edit().putInt("saves_bonus", sp.getInt("saves_bonus", 0) + 1).apply()
+        sp.edit().putInt("saves_bonus", sp.getInt("saves_bonus", 0) + n).apply()
     }
 
     private fun rollDay() {

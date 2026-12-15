@@ -25,6 +25,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.ProPlan
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.SaveRequest
+import com.manjulkadyan.unblend.monetize.Ads
 import com.manjulkadyan.unblend.monetize.findActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -164,6 +166,7 @@ fun SaveSheet(vm: MainViewModel, req: SaveRequest) {
             ProvenanceNote()
         }
         Spacer(Modifier.height(Space.xl))
+        SaveSplitLine(vm, req.ids, Modifier.padding(bottom = Space.m))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             SecondaryButton(stringResource(R.string.cancel), vm::dismissSaveSheet, Modifier.weight(1f))
             PrimaryButton(
@@ -202,23 +205,28 @@ private fun CropChips(selected: CropPreset, onPick: (CropPreset) -> Unit) {
     }
 }
 
-/** Monthly, yearly or lifetime, with the matching unlock button. Yearly is preselected. */
+/**
+ * Monthly, yearly or lifetime, with the matching unlock button. Remote Config picks the plan
+ * selected first and can hide lifetime.
+ */
 @Composable
 private fun PlanPicker(vm: MainViewModel) {
     val c = Ub.colors
-    var plan by remember { mutableStateOf(ProPlan.YEARLY) }
+    val plan = vm.plan
     val context = LocalContext.current
     // Google Play's local price when RevenueCat has it, the built-in price before that.
     val monthly = vm.prices[ProPlan.MONTHLY] ?: stringResource(R.string.price_monthly)
     val yearly = vm.prices[ProPlan.YEARLY] ?: stringResource(R.string.price_yearly)
     val lifetime = vm.prices[ProPlan.LIFETIME] ?: stringResource(R.string.price_lifetime)
-    RadioRow(stringResource(R.string.plan_monthly), stringResource(R.string.plan_monthly_detail, monthly), plan == ProPlan.MONTHLY) { plan = ProPlan.MONTHLY }
-    RadioRow(stringResource(R.string.plan_yearly), stringResource(R.string.plan_yearly_detail, yearly), plan == ProPlan.YEARLY) { plan = ProPlan.YEARLY }
-    RadioRow(
-        stringResource(R.string.plan_lifetime),
-        stringResource(R.string.plan_lifetime_launch_detail, lifetime, stringResource(R.string.price_lifetime_regular)),
-        plan == ProPlan.LIFETIME,
-    ) { plan = ProPlan.LIFETIME }
+    RadioRow(stringResource(R.string.plan_monthly), stringResource(R.string.plan_monthly_detail, monthly), plan == ProPlan.MONTHLY) { vm.selectPlan(ProPlan.MONTHLY) }
+    RadioRow(stringResource(R.string.plan_yearly), stringResource(R.string.plan_yearly_detail, yearly), plan == ProPlan.YEARLY) { vm.selectPlan(ProPlan.YEARLY) }
+    if (vm.lifetimeEnabled) {
+        RadioRow(
+            stringResource(R.string.plan_lifetime),
+            stringResource(R.string.plan_lifetime_launch_detail, lifetime, stringResource(R.string.price_lifetime_regular)),
+            plan == ProPlan.LIFETIME,
+        ) { vm.selectPlan(ProPlan.LIFETIME) }
+    }
     Spacer(Modifier.height(Space.m))
     PrimaryButton(
         when (plan) {
@@ -240,6 +248,25 @@ fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
         Text(stringResource(R.string.free_used_title), style = Ub.type.title, color = c.ink)
         Spacer(Modifier.height(Space.s))
         Text(pluralStringResource(R.plurals.free_used_body, req.ids.size, req.ids.size), style = Ub.type.body, color = c.inkMuted)
+        val batch = vm.limitBatch.mapNotNull { vm.item(it) }
+        if (batch.size > 1) {
+            Spacer(Modifier.height(Space.m))
+            val saved = batch.count { it.savedUri != null }
+            Text(
+                stringResource(R.string.limit_progress, saved, batch.size, batch.size - saved),
+                style = Ub.type.bodyStrong, color = c.ink,
+            )
+            Spacer(Modifier.height(Space.s))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                batch.forEach { item ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Thumb(item, Modifier.clip(RoundedCornerShape(Radius.control)))
+                        Spacer(Modifier.height(Space.xs))
+                        SaveMark(vm, item)
+                    }
+                }
+            }
+        }
         val context = LocalContext.current
         if (vm.paywallEnabled) {
             Spacer(Modifier.height(Space.m))
@@ -247,7 +274,19 @@ fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
         }
         Spacer(Modifier.height(Space.l))
         if (vm.rewardedEnabled) {
-            SecondaryButton(stringResource(R.string.watch_ad), { vm.watchAd(context.findActivity()) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play)
+            val ready by Ads.rewardedReady.collectAsState()
+            val available = ready || vm.rewardedAvailable
+            val pending = req.ids.size
+            val granted = minOf(pending, vm.savesPerAd)
+            SecondaryButton(
+                when {
+                    !available -> stringResource(R.string.ad_loading)
+                    granted < pending -> stringResource(R.string.watch_ad_some, granted, pending)
+                    else -> pluralStringResource(R.plurals.watch_ad_all, pending, pending)
+                },
+                { vm.watchAd(context.findActivity()) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play,
+                enabled = available,
+            )
             Spacer(Modifier.height(Space.s))
         }
         QuietButton(stringResource(R.string.not_now), vm::dismissFreeLimit, Modifier.fillMaxWidth())
