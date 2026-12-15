@@ -1,5 +1,9 @@
 package com.manjulkadyan.unblend.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,7 +27,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,10 +45,13 @@ import androidx.compose.ui.unit.dp
 import com.manjulkadyan.unblend.Item
 import com.manjulkadyan.unblend.Kind
 import com.manjulkadyan.unblend.MainViewModel
+import com.manjulkadyan.unblend.RecentEntry
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.Scan
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.Removal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(vm: MainViewModel, onPick: () -> Unit) {
@@ -65,19 +76,74 @@ fun HomeScreen(vm: MainViewModel, onPick: () -> Unit) {
             Text(stringResource(R.string.home_body), style = Ub.type.body, color = c.inkMuted)
             Spacer(Modifier.height(Space.xxl))
             PrimaryButton(stringResource(R.string.choose_images), onPick, Modifier.fillMaxWidth(), icon = R.drawable.ic_image)
+            Spacer(Modifier.height(Space.s))
+            SecondaryButton(stringResource(R.string.paste_image), vm::paste, Modifier.fillMaxWidth(), icon = R.drawable.ic_paste)
             Spacer(Modifier.height(Space.m))
             Text(stringResource(R.string.home_share_hint), style = Ub.type.bodySm, color = c.inkMuted)
             Spacer(Modifier.height(Space.xxl))
-            Text(stringResource(R.string.home_list_hint), style = Ub.type.bodySm, color = c.inkMuted)
-            Spacer(Modifier.height(Space.s))
-            Column(Modifier.fillMaxWidth().background(c.surface)) {
-                Hairline()
-                listOf(0.70f to 0.45f, 0.55f to 0.38f, 0.62f to 0.50f).forEach { (a, b) ->
-                    SkeletonRow(a, b)
+            val recent = vm.recent
+            if (recent.isEmpty()) {
+                Text(stringResource(R.string.home_list_hint), style = Ub.type.bodySm, color = c.inkMuted)
+                Spacer(Modifier.height(Space.s))
+                Column(Modifier.fillMaxWidth().background(c.surface)) {
                     Hairline()
+                    listOf(0.70f to 0.45f, 0.55f to 0.38f, 0.62f to 0.50f).forEach { (a, b) ->
+                        SkeletonRow(a, b)
+                        Hairline()
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.recent), style = Ub.type.caption, color = c.inkMuted, modifier = Modifier.weight(1f))
+                    QuietButton(stringResource(R.string.clear), vm::clearRecent)
+                }
+                Column(Modifier.fillMaxWidth().background(c.surface)) {
+                    Hairline()
+                    recent.forEach { entry ->
+                        RecentRow(vm, entry)
+                        Hairline(Modifier.padding(start = Space.l + Size.thumb + Space.m))
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RecentRow(vm: MainViewModel, entry: RecentEntry) {
+    val c = Ub.colors
+    val context = LocalContext.current
+    val thumb by produceState<ImageBitmap?>(null, entry.thumb) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(entry.thumb.absolutePath)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    val open = {
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(entry.uri, entry.mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { vm.openRecentFailed() }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = open).padding(start = Space.l, end = Space.xs, top = Space.m, bottom = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(Size.thumb).background(c.canvas)) {
+            thumb?.let { Image(it, null, Modifier.size(Size.thumb), contentScale = ContentScale.Crop) }
+        }
+        Spacer(Modifier.width(Space.m))
+        Column(Modifier.weight(1f)) {
+            Text(middleEllipsis(entry.name), style = Ub.type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Clip)
+            val date = remember(entry.savedAt) {
+                DateUtils.formatDateTime(context, entry.savedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
+            }
+            val how = when (entry.method) {
+                Removal.Method.EXACT -> stringResource(R.string.status_removed_exactly)
+                Removal.Method.PARTLY_ESTIMATED -> stringResource(R.string.status_partly_estimated)
+                Removal.Method.ESTIMATED -> stringResource(R.string.status_estimated)
+            }
+            Text(stringResource(R.string.recent_detail, date, how), style = Ub.type.bodySm, color = c.inkMuted)
+        }
+        UbIconButton(R.drawable.ic_share, stringResource(R.string.share), { vm.shareRecent(entry) })
     }
 }
 
@@ -201,6 +267,7 @@ fun ItemStatus(item: Item, skippedText: Boolean = false) {
             Removal.Method.PARTLY_ESTIMATED -> StatusLine(R.drawable.ic_estimate, stringResource(R.string.status_partly_estimated), c.restored)
             Removal.Method.ESTIMATED -> StatusLine(R.drawable.ic_estimate, stringResource(R.string.status_estimated), c.restored)
         }
+        item.keptOriginal -> StatusLine(R.drawable.ic_alert, stringResource(R.string.status_kept_original), c.mark)
         else -> when (val s = item.scan) {
             Scan.Checking -> StatusLine(R.drawable.ic_find, stringResource(R.string.status_checking), c.inkMuted)
             is Scan.Found -> StatusLine(

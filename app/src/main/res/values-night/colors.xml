@@ -4,4 +4,6 @@
     <color name="mark_disc">#FFFF6B81</color>
     <color name="mark_squares">#FF7AB4F0</color>
     <color name="mark_line">#FFEDEDED</color>
+    <color name="widget_ground">#FF262626</color>
+    <color name="widget_ink">#FFF2F2F1</color>
 </resources>

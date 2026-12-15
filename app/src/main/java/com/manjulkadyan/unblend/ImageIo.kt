@@ -46,6 +46,32 @@ object ImageIo {
     fun toBitmap(image: RgbImage): Bitmap =
         Bitmap.createBitmap(image.pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
 
+    /**
+     * Centre crop to a ready-to-post shape. [screen] is this phone's width and height,
+     * used by [CropPreset.PHONE]. Returns [bitmap] itself when no crop is needed.
+     */
+    fun cropTo(bitmap: Bitmap, preset: CropPreset, screen: Pair<Int, Int>): Bitmap {
+        val (rw, rh) = when (preset) {
+            CropPreset.ORIGINAL -> return bitmap
+            // A wallpaper is upright whichever way the phone is held now.
+            CropPreset.PHONE -> minOf(screen.first, screen.second) to maxOf(screen.first, screen.second)
+            else -> preset.w to preset.h
+        }
+        val rect = cropRect(bitmap.width, bitmap.height, rw, rh) ?: return bitmap
+        return Bitmap.createBitmap(bitmap, rect[0], rect[1], rect[2], rect[3])
+    }
+
+    /** Largest centred x, y, width, height of ratio [rw]:[rh] inside [w] x [h], or null if it is already that shape. */
+    internal fun cropRect(w: Int, h: Int, rw: Int, rh: Int): IntArray? {
+        if (rw <= 0 || rh <= 0) return null
+        // Compare w/h with rw/rh without rounding: w*rh vs h*rw.
+        val wide = w.toLong() * rh > h.toLong() * rw
+        val cw = if (wide) (h.toLong() * rw / rh).toInt() else w
+        val ch = if (wide) h else (w.toLong() * rh / rw).toInt()
+        if (cw <= 0 || ch <= 0 || (cw == w && ch == h)) return null
+        return intArrayOf((w - cw) / 2, (h - ch) / 2, cw, ch)
+    }
+
     fun thumbnail(bitmap: Bitmap, maxSide: Int = 360): Bitmap {
         val longest = max(bitmap.width, bitmap.height)
         if (longest <= maxSide) return bitmap

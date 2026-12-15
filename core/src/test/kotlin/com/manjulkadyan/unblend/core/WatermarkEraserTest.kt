@@ -166,4 +166,62 @@ class WatermarkEraserTest {
         // Pixels outside the mask are untouched.
         assertEquals(dirty.pixels[0], out.pixels[0])
     }
+
+    @Test
+    fun firstCandidateIsTheDetection() {
+        val clean = scene(900, 700, seed = 5)
+        val marked = stamp(clean, 900 - 32 - 48, 700 - 32 - 48, 48)
+        val detector = WatermarkDetector()
+        assertEquals(detector.detect(marked), detector.detectAll(marked).first())
+        val resized = stamp(scene(768, 600, seed = 7), 768 - 24 - 36, 600 - 24 - 36, 36)
+        assertEquals(detector.detect(resized), detector.detectAll(resized).first())
+        assertTrue(detector.detectAll(scene(1000, 750, 2)).isEmpty())
+    }
+
+    @Test
+    fun offersEveryDistinctMark() {
+        val clean = scene(1400, 1400, seed = 9)
+        val big = 1400 - 192 - 96
+        val small = 1400 - 32 - 48
+        val marked = stamp(stamp(clean, big, big, 96), small, small, 48)
+        val all = WatermarkDetector().detectAll(marked)
+        assertEquals(2, all.size, "found $all")
+        assertEquals(setOf(Triple(big, big, 96), Triple(small, small, 48)), all.map { Triple(it.x, it.y, it.size) }.toSet())
+    }
+
+    @Test
+    fun smearGuardPassesGoodRemovals() {
+        val eraser = WatermarkEraser()
+        val cases = listOf(
+            stamp(scene(900, 700), 900 - 32 - 48, 700 - 32 - 48, 48),
+            stamp(scene(768, 600, seed = 7), 768 - 24 - 36, 600 - 24 - 36, 36),
+            stamp(scene(1000, 800, seed = 11), 1000 - 13 - 48, 800 - 21 - 48, 48),
+            stamp(scene(1400, 1400, seed = 3), 1400 - 64 - 96, 1400 - 64 - 96, 96, strength = 0.6f),
+        )
+        for ((i, marked) in cases.withIndex()) {
+            val d = assertNotNull(eraser.detect(marked))
+            val report = RemovalCheck.assess(marked, eraser.remove(marked, d).image, d)
+            assertTrue(!report.worse, "case $i flagged: $report")
+        }
+    }
+
+    @Test
+    fun smearGuardCatchesRemovalWhereThereIsNoMark() {
+        // A wrong guess: full-strength removal on a spot with no logo leaves a dark sparkle.
+        val clean = scene(900, 700, seed = 4)
+        val d = Detection(900 - 32 - 48, 700 - 32 - 48, 48, 0f, gain = 1f)
+        val report = RemovalCheck.assess(clean, WatermarkEraser().remove(clean, d).image, d)
+        assertTrue(report.worse, "not flagged: $report")
+    }
+
+    @Test
+    fun smearGuardCatchesOverStrongRemoval() {
+        // The logo is there, but removing it at far too much strength scars the image.
+        val clean = scene(900, 700, seed = 6)
+        val x = 900 - 32 - 48
+        val marked = stamp(clean, x, 700 - 32 - 48, 48, strength = 0.5f)
+        val d = Detection(x, 700 - 32 - 48, 48, 0f, gain = 1.6f)
+        val report = RemovalCheck.assess(marked, WatermarkEraser().remove(marked, d).image, d)
+        assertTrue(report.worse, "not flagged: $report")
+    }
 }

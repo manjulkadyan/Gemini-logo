@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Unblend</string>
+    <string name="app_name" translatable="false">Unblend</string>
     <string name="share_label">Remove mark with Unblend</string>
 
     <!-- Common -->
@@ -27,6 +27,12 @@
     <string name="home_body">Choose images an AI app made for you. Unblend finds the visible mark and puts the original pixels back, on this phone. Your originals stay in the gallery.</string>
     <string name="choose_images">Choose images</string>
     <string name="home_share_hint">Or share an image or video to Unblend from your gallery or the AI app.</string>
+    <string name="paste_image">Paste image</string>
+    <string name="paste_nothing">No image on the clipboard. Copy an image, then tap Paste image.</string>
+    <string name="paste_failed">Unblend couldn’t read the image on the clipboard. Save it to the gallery and choose it instead.</string>
+    <string name="recent">Recent</string>
+    <string name="recent_detail">Saved %1$s, %2$s</string>
+    <string name="recent_missing">That copy is no longer in the gallery.</string>
     <string name="home_list_hint">Images you choose show up here, each with what Unblend found in it.</string>
 
     <!-- Queue -->
@@ -62,6 +68,7 @@
     <string name="status_partly_estimated">Partly filled by estimate</string>
     <string name="status_estimated">Filled by estimate</string>
     <string name="status_saved">Saved</string>
+    <string name="status_kept_original">Kept original, removal would smear</string>
 
     <!-- Places -->
     <string name="place_top_left">top left</string>
@@ -87,6 +94,12 @@
     <string name="no_mark_body">Unblend looked for the marks it knows, at every size and position. If you can see a mark, brush over it and Unblend fills it by estimate.</string>
     <string name="no_mark_body_video">Unblend looked for the marks it knows and for any mark that stays put while the video moves, and found none. A video shot without camera or scene movement can hide its mark this way. Brushing works on images only.</string>
     <string name="remove_mark">Remove mark</string>
+    <string name="spot_n_of_m">Spot %1$d of %2$d</string>
+    <string name="next_spot">Next spot</string>
+    <string name="kept_original_short">Removing the mark here would look worse, so Unblend kept the original. Try the next spot or the brush.</string>
+    <string name="warn_screenshot">This looks like a screenshot, not the original download, so traces can remain. Use the original if you still have it.</string>
+    <string name="warn_messenger">This copy came through %1$s, which re-compresses images, so traces can remain. Use the original download if you can.</string>
+    <string name="warn_jpeg">This copy was re-saved as JPEG at about %1$d%% quality, so traces can remain. Use the original download if you can.</string>
     <string name="brush_the_mark">Brush the mark</string>
     <string name="brush_hint">Paint over the mark. Unblend fills only what you brush.</string>
     <plurals name="brush_strokes">
@@ -119,6 +132,10 @@
     <string name="legend_estimate">Filled by estimate</string>
     <string name="show_changes">Show changes</string>
     <string name="save_copy">Save copy</string>
+    <string name="share">Share</string>
+    <string name="copy_image">Copy image</string>
+    <string name="loupe">Loupe</string>
+    <string name="exact_badge">Restored exactly: %1$s%% of changed pixels</string>
     <string name="compare_handle">Compare position %d%%</string>
 
     <!-- Save sheet -->
@@ -140,6 +157,17 @@
     <string name="format_jpeg_all_detail">Every copy saved as JPEG</string>
     <string name="format_mp4">MP4 video, same as the original</string>
     <string name="format_detail">%1$d × %2$d, about %3$s</string>
+    <string name="size">Size</string>
+    <string name="crop_original">Original</string>
+    <string name="crop_square">Square 1:1</string>
+    <string name="crop_post">Post 4:5</string>
+    <string name="crop_story">Story 9:16</string>
+    <string name="crop_phone">Wallpaper</string>
+    <string name="crop_original_detail">Same size and shape as the original.</string>
+    <string name="crop_square_detail">Centre crop for a square post.</string>
+    <string name="crop_post_detail">Centre crop for an Instagram portrait post.</string>
+    <string name="crop_story_detail">Centre crop for a story or WhatsApp status.</string>
+    <string name="crop_phone_detail">Centre crop to this phone’s screen, for a wallpaper.</string>
     <string name="provenance_title">This image is still AI-made</string>
     <string name="provenance_body">Unblend removes only the visible mark. SynthID and Content Credentials stay in the file. Where a platform or the law asks, label it as AI-generated.</string>
 
@@ -178,6 +206,11 @@
     <string name="remove_failed">Couldn’t remove the mark from %1$s: %2$s</string>
     <string name="video_failed_reason">the video couldn’t be re-encoded on this phone.</string>
     <string name="nothing_to_save">Nothing to save yet. Remove a mark first.</string>
+    <string name="kept_original">Kept %1$s as it was: removing the mark would have left a smear.</string>
+    <string name="share_failed">Unblend couldn’t prepare the file to share. Try again.</string>
+    <string name="no_app_to_share">No app on this phone can receive this file.</string>
+    <string name="copy_failed">Unblend couldn’t copy the image. Try again.</string>
+    <string name="copied">Image copied</string>
     <string name="no_mark_again">No known mark found. Use the brush to mark it by hand.</string>
 
     <!-- Free limit -->
@@ -190,13 +223,15 @@
     <!-- US prices. Play Billing will show the local price for each plan once it is set up. -->
     <string name="price_monthly" translatable="false">$1</string>
     <string name="price_yearly" translatable="false">$7</string>
-    <string name="price_lifetime" translatable="false">$15</string>
+    <!-- Lifetime is at its launch price; the regular price is shown next to it. -->
+    <string name="price_lifetime" translatable="false">$4.99</string>
+    <string name="price_lifetime_regular" translatable="false">$15</string>
     <string name="plan_monthly">Monthly</string>
     <string name="plan_monthly_detail">%1$s a month</string>
     <string name="plan_yearly">Yearly</string>
     <string name="plan_yearly_detail">%1$s a year, 42%% less than monthly</string>
     <string name="plan_lifetime">Lifetime</string>
-    <string name="plan_lifetime_detail">%1$s once, not a subscription</string>
+    <string name="plan_lifetime_launch_detail">%1$s once, launch price (normally %2$s). Not a subscription.</string>
     <string name="unlock_pro_monthly">Unlock Pro for %1$s a month</string>
     <string name="unlock_pro_yearly">Unlock Pro for %1$s a year</string>
     <string name="unlock_pro_lifetime">Unlock Pro for %1$s</string>
@@ -220,8 +255,12 @@
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="format_png">PNG</string>
-    <string name="format_jpeg">JPEG</string>
+    <string name="language">Language</string>
+    <string name="language_follows_phone">Follows the phone’s language</string>
+    <string name="clear_recent">Clear recent results</string>
+    <string name="clear_recent_detail">Removes the list on the home screen. Saved copies stay in the gallery.</string>
+    <string name="format_png" translatable="false">PNG</string>
+    <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="what_unblend_changes">What Unblend changes</string>
     <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It leaves invisible watermarks, such as SynthID, and Content Credentials in the file. Everything runs on this phone, and no image is uploaded.</string>
     <string name="unblend_pro">Unblend Pro</string>
@@ -235,4 +274,12 @@
     <string name="open_source_licenses">Open-source licenses</string>
     <string name="no_browser">No app on this phone can open web pages.</string>
     <string name="version">Version %s</string>
+
+    <!-- Tile, widget and notifications -->
+    <string name="tile_label">Clean an image</string>
+    <string name="widget_label">Clean an image</string>
+    <string name="widget_description">Opens Unblend’s picker in one tap.</string>
+    <string name="channel_work">Removing marks</string>
+    <string name="work_progress">%1$d of %2$d, %3$s</string>
+    <string name="work_done_body">Tap to check and save them.</string>
 </resources>

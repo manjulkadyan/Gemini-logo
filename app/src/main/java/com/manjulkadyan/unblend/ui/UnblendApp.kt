@@ -1,7 +1,10 @@
 package com.manjulkadyan.unblend.ui
 
+import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -44,6 +47,9 @@ import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.Screen
 import com.manjulkadyan.unblend.Snack
+import com.google.android.play.core.review.ReviewManagerFactory
+import com.google.android.play.core.ktx.launchReview
+import com.google.android.play.core.ktx.requestReview
 import kotlinx.coroutines.delay
 
 @Composable
@@ -53,6 +59,35 @@ fun UnblendApp(vm: MainViewModel) {
         vm.add(uris)
     }
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+    val context = LocalContext.current
+
+    // From the Quick Settings tile, the widget or a launcher shortcut.
+    LaunchedEffect(vm.pickRequested) {
+        if (vm.pickRequested) {
+            vm.pickerShown()
+            pick()
+        }
+    }
+
+    // Asked once, just before the first work that can run in the background.
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(vm.askNotifications) {
+        if (vm.askNotifications && Build.VERSION.SDK_INT >= 33) {
+            vm.notificationsAsked()
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Google Play decides whether the review card actually shows.
+    LaunchedEffect(vm.askReview) {
+        if (!vm.askReview) return@LaunchedEffect
+        vm.reviewShown()
+        val activity = context as? Activity ?: return@LaunchedEffect
+        runCatching {
+            val manager = ReviewManagerFactory.create(activity)
+            manager.launchReview(activity, manager.requestReview())
+        }
+    }
 
     BackHandler(enabled = vm.backStack.size > 1) { vm.back() }
 
@@ -124,6 +159,10 @@ private fun SnackHost(vm: MainViewModel, modifier: Modifier) {
             is Snack.RemoveFailed -> {
                 icon = R.drawable.ic_alert
                 stringResource(R.string.remove_failed, middleEllipsis(s.name, 24), stringResource(R.string.video_failed_reason))
+            }
+            is Snack.KeptOriginal -> {
+                icon = R.drawable.ic_alert
+                stringResource(R.string.kept_original, middleEllipsis(s.name, 24))
             }
             is Snack.Message -> stringResource(s.text)
         }

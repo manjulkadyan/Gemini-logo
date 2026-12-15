@@ -12,4 +12,7 @@
     <color name="launcher_mark_disc">#FFB0102C</color>
     <color name="launcher_mark_squares">#FF0A58A8</color>
     <color name="launcher_mark_line">#FF171717</color>
+    <!-- Home-screen widget. -->
+    <color name="widget_ground">#FFFFFFFF</color>
+    <color name="widget_ink">#FF171717</color>
 </resources>

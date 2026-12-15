@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,6 +68,7 @@ import com.manjulkadyan.unblend.Item
 import com.manjulkadyan.unblend.Kind
 import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.R
+import com.manjulkadyan.unblend.Scan
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Removal
@@ -232,6 +235,8 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
     val filmArgb = c.restoredFilm.toArgb()
     val filledOverlay = remember(cleaned, filmArgb) { filledOverlay(cleaned, filmArgb) }
     var split by remember { mutableFloatStateOf(0.5f) }
+    var loupeOn by remember { mutableStateOf(false) }
+    var loupe by remember { mutableStateOf<Offset?>(null) }
     val density = LocalDensity.current
     val r = cleaned.region
     val iw = afterBmp.width
@@ -262,12 +267,24 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
             val dstSize = IntSize(dstW.roundToInt(), dstH.roundToInt())
 
             Canvas(
-                Modifier.fillMaxSize().pointerInput(changes, left, dstW) {
-                    if (changes) return@pointerInput
-                    detectDragGestures { change, _ ->
-                        split = ((change.position.x - left) / dstW).coerceIn(0f, 1f)
+                Modifier.fillMaxSize()
+                    .pointerInput(changes, loupeOn, left, dstW) {
+                        if (changes) return@pointerInput
+                        if (loupeOn) {
+                            detectDragGestures(
+                                onDragStart = { loupe = it },
+                                onDrag = { change, _ -> loupe = change.position },
+                            )
+                        } else {
+                            detectDragGestures { change, _ ->
+                                split = ((change.position.x - left) / dstW).coerceIn(0f, 1f)
+                            }
+                        }
                     }
-                },
+                    .pointerInput(changes, loupeOn) {
+                        if (changes || !loupeOn) return@pointerInput
+                        detectTapGestures { loupe = it }
+                    },
             ) {
                 if (changes) {
                     drawImage(after, IntOffset(sx, sy), src, dstOffset, dstSize, filterQuality = quality)
@@ -294,6 +311,17 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
                         drawImage(after, IntOffset(sx, sy), src, dstOffset, dstSize, filterQuality = quality)
                     }
                     drawLine(Color.White, Offset(divider, top), Offset(divider, top + dstH), strokeWidth = 2.dp.toPx())
+                    val lp = loupe
+                    if (loupeOn && lp != null) {
+                        drawLoupe(
+                            image = if (lp.x < divider) before else after,
+                            finger = lp,
+                            imageX = sx + (lp.x - left) / zoom,
+                            imageY = sy + (lp.y - top) / zoom,
+                            scale = zoom * LOUPE_MAGNIFICATION,
+                            ground = c.canvas,
+                        )
+                    }
                 }
             }
             if (changes) {
@@ -303,6 +331,14 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
                 CanvasChip(stringResource(R.string.after), Modifier.align(Alignment.TopEnd).padding(Space.m))
                 val handleX = with(density) { (left + dstW * split).toDp() - 20.dp }
                 val handleY = with(density) { (top + dstH / 2f).toDp() - 20.dp }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(Space.s).clip(CircleShape).background(c.surface),
+                ) {
+                    UbIconButton(
+                        R.drawable.ic_zoom, stringResource(R.string.loupe),
+                        { loupeOn = !loupeOn; loupe = null }, toggled = loupeOn,
+                    )
+                }
                 val handleLabel = stringResource(R.string.compare_handle, (split * 100).roundToInt())
                 Box(
                     Modifier.offset(handleX, handleY).size(40.dp).clip(CircleShape).background(c.surface)
@@ -322,6 +358,38 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
             )
         }
     }
+}
+
+private const val LOUPE_MAGNIFICATION = 3f
+
+/**
+ * A round magnifier above the finger. [imageX], [imageY] is the image pixel under the
+ * finger and [scale] screen pixels per image pixel inside the loupe. Pixels stay square.
+ */
+private fun DrawScope.drawLoupe(
+    image: ImageBitmap, finger: Offset, imageX: Float, imageY: Float, scale: Float, ground: Color,
+) {
+    val r = 56.dp.toPx()
+    val center = Offset(
+        finger.x.coerceIn(r, size.width - r),
+        (finger.y - r - 32.dp.toPx()).coerceAtLeast(r),
+    )
+    val half = r / scale
+    val srcX = (imageX - half).roundToInt().coerceIn(0, max(0, image.width - 1))
+    val srcY = (imageY - half).roundToInt().coerceIn(0, max(0, image.height - 1))
+    val srcW = (2 * half).roundToInt().coerceIn(1, image.width - srcX)
+    val srcH = (2 * half).roundToInt().coerceIn(1, image.height - srcY)
+    val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) }
+    clipPath(circle) {
+        drawRect(ground, topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(2 * r, 2 * r))
+        drawImage(
+            image, IntOffset(srcX, srcY), IntSize(srcW, srcH),
+            dstOffset = IntOffset((center.x - r).roundToInt(), (center.y - r).roundToInt()),
+            dstSize = IntSize((srcW * scale).roundToInt(), (srcH * scale).roundToInt()),
+            filterQuality = FilterQuality.None,
+        )
+    }
+    drawCircle(Color.White, radius = r, center = center, style = Stroke(2.dp.toPx()))
 }
 
 /** Blue film over the pixels that were filled by estimate, region-sized. */
@@ -360,6 +428,22 @@ private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
             else -> stringResource(R.string.match_original, d.size)
         }
         Text(text, style = Ub.type.bodySm, color = c.inkMuted)
+        SourceWarning(item)
+        if (item.keptOriginal) {
+            Spacer(Modifier.height(Space.s))
+            StatusLine(R.drawable.ic_alert, stringResource(R.string.kept_original_short), c.mark)
+        }
+        val spots = (item.scan as? Scan.Found)?.candidates.orEmpty()
+        if (spots.size > 1 && e.current?.cleaned == null) {
+            Spacer(Modifier.height(Space.s))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.spot_n_of_m, spots.indexOf(d) + 1, spots.size),
+                    style = Ub.type.label, color = c.ink, modifier = Modifier.weight(1f),
+                )
+                QuietButton(stringResource(R.string.next_spot), vm::nextSpot, enabled = !e.working)
+            }
+        }
         Spacer(Modifier.height(Space.m))
         if (e.working) {
             val p = e.progress
@@ -436,6 +520,11 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         else -> stringResource(R.string.removed_estimated_body, count(cleaned.filled))
     }
     Text(body, style = Ub.type.bodySm, color = c.inkMuted)
+    if (item.kind == Kind.IMAGE && cleaned.method != Removal.Method.ESTIMATED && cleaned.changed > 0) {
+        Spacer(Modifier.height(Space.s))
+        ExactBadge(exactShare(cleaned.changed, cleaned.filled))
+    }
+    SourceWarning(item)
     if (e.view == EditView.CHANGES) {
         Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -449,12 +538,55 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         }
     }
     Spacer(Modifier.height(Space.m))
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        SecondaryButton(
-            stringResource(R.string.show_changes), vm::toggleChanges, Modifier.weight(1f),
-            icon = R.drawable.ic_eye, toggled = e.view == EditView.CHANGES,
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+        UbIconButton(
+            R.drawable.ic_eye, stringResource(R.string.show_changes), vm::toggleChanges,
+            toggled = e.view == EditView.CHANGES,
         )
+        UbIconButton(R.drawable.ic_share, stringResource(R.string.share), { vm.share(item.id) })
+        if (item.kind == Kind.IMAGE) {
+            UbIconButton(R.drawable.ic_copy, stringResource(R.string.copy_image), { vm.copy(item.id) })
+        }
         PrimaryButton(stringResource(R.string.save_copy), { vm.requestSave(listOf(item.id)) }, Modifier.weight(1f), icon = R.drawable.ic_save)
     }
+}
+
+/**
+ * Share of changed pixels that were restored exactly, rounded down to 0.1 %, so it
+ * reads 100 % only when nothing was filled by estimate.
+ */
+internal fun exactShare(changed: Int, filled: Int): Float {
+    if (changed <= 0) return 0f
+    val permille = ((changed - filled).coerceAtLeast(0).toLong() * 1000 / changed).toInt()
+    return permille / 10f
+}
+
+@Composable
+private fun ExactBadge(percent: Float) {
+    val c = Ub.colors
+    val label = if (percent >= 100f) "100" else String.format(java.util.Locale.getDefault(), "%.1f", percent)
+    Row(
+        Modifier.clip(RoundedCornerShape(Radius.control)).border(1.dp, c.restored, RoundedCornerShape(Radius.control))
+            .padding(horizontal = Space.s, vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_check), null, tint = c.restored, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(Space.xs))
+        Text(stringResource(R.string.exact_badge, label), style = Ub.type.caption, color = c.restored)
+    }
+}
+
+/** One line when this copy is not the untouched download, so traces may remain. */
+@Composable
+private fun SourceWarning(item: Item) {
+    val src = item.source
+    val text = when {
+        src.screenshot -> stringResource(R.string.warn_screenshot)
+        src.messenger != null -> stringResource(R.string.warn_messenger, src.messenger)
+        src.recompressed -> stringResource(R.string.warn_jpeg, src.jpegQuality ?: 0)
+        else -> return
+    }
+    Spacer(Modifier.height(Space.s))
+    StatusLine(R.drawable.ic_info, text, Ub.colors.inkMuted)
 }
 

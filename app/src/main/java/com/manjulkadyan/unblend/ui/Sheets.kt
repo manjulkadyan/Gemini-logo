@@ -1,6 +1,9 @@
 package com.manjulkadyan.unblend.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.manjulkadyan.unblend.CropPreset
 import com.manjulkadyan.unblend.FormatPref
 import com.manjulkadyan.unblend.ImageIo
 import com.manjulkadyan.unblend.Kind
@@ -90,7 +94,9 @@ fun SaveSheet(vm: MainViewModel, req: SaveRequest) {
     val items = req.ids.mapNotNull { vm.item(it) }
     if (items.isEmpty()) return
     var format by remember(req) { mutableStateOf(req.format) }
+    var crop by remember(req) { mutableStateOf(req.crop) }
     val single = items.singleOrNull()
+    val anyImage = items.any { it.kind == Kind.IMAGE }
     UbSheet(vm::dismissSaveSheet) {
         Text(
             if (single != null) stringResource(R.string.save_a_copy)
@@ -132,6 +138,25 @@ fun SaveSheet(vm: MainViewModel, req: SaveRequest) {
                 RadioRow(stringResource(R.string.format_jpeg_all), stringResource(R.string.format_jpeg_all_detail), format == FormatPref.JPEG) { format = FormatPref.JPEG }
             }
         }
+        if (anyImage) {
+            Spacer(Modifier.height(Space.m))
+            Text(stringResource(R.string.size), style = Ub.type.caption, color = c.inkMuted)
+            Spacer(Modifier.height(Space.xs))
+            CropChips(crop) { crop = it }
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                stringResource(
+                    when (crop) {
+                        CropPreset.ORIGINAL -> R.string.crop_original_detail
+                        CropPreset.SQUARE -> R.string.crop_square_detail
+                        CropPreset.POST -> R.string.crop_post_detail
+                        CropPreset.STORY -> R.string.crop_story_detail
+                        CropPreset.PHONE -> R.string.crop_phone_detail
+                    },
+                ),
+                style = Ub.type.bodySm, color = c.inkMuted,
+            )
+        }
         if (!vm.hasSaved) {
             Spacer(Modifier.height(Space.m))
             ProvenanceNote()
@@ -141,8 +166,36 @@ fun SaveSheet(vm: MainViewModel, req: SaveRequest) {
             SecondaryButton(stringResource(R.string.cancel), vm::dismissSaveSheet, Modifier.weight(1f))
             PrimaryButton(
                 if (single != null) stringResource(R.string.save_copy) else pluralStringResource(R.plurals.save_copies, items.size, items.size),
-                { vm.confirmSave(req.copy(format = format)) }, Modifier.weight(1f), icon = R.drawable.ic_save,
+                { vm.confirmSave(req.copy(format = format, crop = crop)) }, Modifier.weight(1f), icon = R.drawable.ic_save,
             )
+        }
+    }
+}
+
+/** Ready-to-post shapes as a row of chips that scrolls sideways on narrow phones. */
+@Composable
+private fun CropChips(selected: CropPreset, onPick: (CropPreset) -> Unit) {
+    val c = Ub.colors
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        CropPreset.entries.forEach { p ->
+            val label = when (p) {
+                CropPreset.ORIGINAL -> stringResource(R.string.crop_original)
+                CropPreset.SQUARE -> stringResource(R.string.crop_square)
+                CropPreset.POST -> stringResource(R.string.crop_post)
+                CropPreset.STORY -> stringResource(R.string.crop_story)
+                CropPreset.PHONE -> stringResource(R.string.crop_phone)
+            }
+            val on = p == selected
+            Box(
+                Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(Radius.control))
+                    .background(if (on) c.ink else c.surface)
+                    .border(1.dp, if (on) c.ink else c.line, RoundedCornerShape(Radius.control))
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onPick(p) })
+                    .padding(horizontal = Space.m, vertical = Space.s),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = Ub.type.label, color = if (on) c.onInk else c.ink)
+            }
         }
     }
 }
@@ -157,7 +210,11 @@ private fun PlanPicker(vm: MainViewModel) {
     val lifetime = stringResource(R.string.price_lifetime)
     RadioRow(stringResource(R.string.plan_monthly), stringResource(R.string.plan_monthly_detail, monthly), plan == ProPlan.MONTHLY) { plan = ProPlan.MONTHLY }
     RadioRow(stringResource(R.string.plan_yearly), stringResource(R.string.plan_yearly_detail, yearly), plan == ProPlan.YEARLY) { plan = ProPlan.YEARLY }
-    RadioRow(stringResource(R.string.plan_lifetime), stringResource(R.string.plan_lifetime_detail, lifetime), plan == ProPlan.LIFETIME) { plan = ProPlan.LIFETIME }
+    RadioRow(
+        stringResource(R.string.plan_lifetime),
+        stringResource(R.string.plan_lifetime_launch_detail, lifetime, stringResource(R.string.price_lifetime_regular)),
+        plan == ProPlan.LIFETIME,
+    ) { plan = ProPlan.LIFETIME }
     Spacer(Modifier.height(Space.m))
     PrimaryButton(
         when (plan) {

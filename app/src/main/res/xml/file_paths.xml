@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Copies handed to the share sheet and the clipboard. -->
+    <cache-path name="export" path="export/" />
+    <!-- Images pasted from the clipboard, kept until the list is closed. -->
+    <cache-path name="pasted" path="pasted/" />
+</paths>

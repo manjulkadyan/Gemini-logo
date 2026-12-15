@@ -1,8 +1,14 @@
 package com.manjulkadyan.unblend
 
+import android.Manifest
 import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +19,7 @@ import androidx.media3.common.util.UnstableApi
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
+import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.StaticMarkLearner
 import com.manjulkadyan.unblend.core.WatermarkEraser
@@ -54,11 +61,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var naming by mutableStateOf(prefs.naming); private set
     var pro by mutableStateOf(prefs.pro); private set
     var hasSaved by mutableStateOf(prefs.hasSaved); private set
+    var recent by mutableStateOf(listOf<RecentEntry>()); private set
+
+    /** One-shot requests the UI carries out, since they need the activity. */
+    var pickRequested by mutableStateOf(false); private set
+    var askNotifications by mutableStateOf(false); private set
+    var askReview by mutableStateOf(false); private set
+
+    private val recentStore = RecentStore(app)
+
+    /** Cleaned results already saved, shared or copied: each counts once against the free saves. */
+    private val exported: MutableSet<Cleaned> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
 
     private var batchJob: Job? = null
     private var editorJob: Job? = null
 
     val screen: Screen get() = backStack.last()
+
+    init {
+        refreshRecent()
+    }
 
     fun item(id: Long): Item? = items.firstOrNull { it.id == id }
 
@@ -83,7 +105,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         backStack = listOf(Screen.Home)
         viewModelScope.launch(Dispatchers.IO) {
             File(context.cacheDir, "cleaned").listFiles()?.forEach { it.delete() }
+            File(context.cacheDir, Exporter.PASTE_DIR).listFiles()?.forEach { it.delete() }
         }
+        refreshRecent()
     }
 
     fun openSettings() {
@@ -117,18 +141,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val updated = withContext(Dispatchers.Default) {
                 heavy.withPermit { runCatching { if (item.kind == Kind.VIDEO) scanVideo(item) else scanImage(item) } }
             }.getOrElse { item.copy(scan = Scan.CantOpen(R.string.cant_open_detail)) }
-            replace(item.id) { cur -> updated.copy(cleaned = cur.cleaned, savedUri = cur.savedUri) }
+            replace(item.id) { cur -> updated.copy(cleaned = cur.cleaned, savedUri = cur.savedUri, keptOriginal = cur.keptOriginal) }
         }
     }
 
     private fun scanImage(item: Item): Item {
         val bytes = ImageIo.fileSize(context.contentResolver, item.uri)
+        val source = SourceCheck.inspect(context.contentResolver, item.uri, item.name, item.mime)
         val bmp = ImageIo.decode(context.contentResolver, item.uri)
-        val d = eraser.detect(ImageIo.toRgb(bmp))
+        val all = eraser.detectAll(ImageIo.toRgb(bmp))
         val thumb = ImageIo.thumbnail(bmp, 192)
         val out = item.copy(
-            width = bmp.width, height = bmp.height, bytes = bytes, thumb = thumb,
-            scan = if (d != null) Scan.Found(d) else Scan.NotFound,
+            width = bmp.width, height = bmp.height, bytes = bytes, thumb = thumb, source = source,
+            scan = if (all.isNotEmpty()) Scan.Found(all[0], all) else Scan.NotFound,
         )
         if (thumb !== bmp) bmp.recycle()
         return out
@@ -140,6 +165,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val base = item.copy(
             width = probe.width, height = probe.height, bytes = bytes, durationMs = probe.durationMs,
             thumb = ImageIo.thumbnail(probe.poster, 192),
+            source = SourceCheck.inspect(context.contentResolver, item.uri, item.name, item.mime),
         )
         if (probe.rotation % 360 != 0) return base.copy(scan = Scan.CantOpen(R.string.cant_open_rotated))
         val sample = VideoIo.sample(context, item.uri, probe.durationMs, probe.width, probe.height)
@@ -221,6 +247,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editor = editor?.let { it.copy(showMark = !it.showMark) }
     }
 
+    /** Moves the mark to the next place the template matched. Only before anything is removed. */
+    fun nextSpot() {
+        val e = editor ?: return
+        if (e.working || e.current?.cleaned != null) return
+        val item = item(e.id) ?: return
+        val found = item.scan as? Scan.Found ?: return
+        val all = found.candidates
+        if (all.size < 2) return
+        val next = all[(all.indexOf(found.detection) + 1) % all.size]
+        replace(e.id) { it.copy(scan = Scan.Found(next, all), keptOriginal = false) }
+        editor = e.copy(showMark = true)
+    }
+
     fun setView(view: EditView) {
         editor = editor?.copy(view = view)
     }
@@ -252,22 +291,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = item.mark ?: return
         val base = e.current ?: return
         editor = e.copy(working = true, progress = if (item.kind == Kind.VIDEO) 0f else null)
+        val run = if (item.kind == Kind.VIDEO) {
+            maybeAskNotifications()
+            WorkProgress.start(context, WorkProgress.Status(0, 1, 0f, item.name))
+        } else 0L
+        var videoDone = false
         editorJob = viewModelScope.launch {
             val result = runCatching {
-                if (item.kind == Kind.VIDEO) removeVideo(item, m) { p -> editor = editor?.copy(progress = p) }
+                if (item.kind == Kind.VIDEO) removeVideo(item, m) { p ->
+                    editor = editor?.copy(progress = p)
+                    WorkProgress.update(run, WorkProgress.Status(0, 1, p, item.name))
+                }
                     .let { c -> Version(withContext(Dispatchers.Default) { cleanedPreview(item, base.image, c) }, c) }
                 else withContext(Dispatchers.Default) {
                     heavy.withPermit { removeImage(item, base.image, item.detection!!, e.versions.size) }
                 }
             }
+            videoDone = result.isSuccess
             val cur = editor ?: return@launch
-            result.onSuccess { v -> pushVersion(cur, v) }
+            result.onSuccess { v ->
+                if (v == null) {
+                    // The smear guard: keep what the person has, and say why.
+                    editor = cur.copy(working = false, progress = null)
+                    replace(e.id) { it.copy(keptOriginal = true) }
+                    snack = Snack.KeptOriginal(item.name)
+                } else {
+                    pushVersion(cur, v)
+                }
+            }
                 .onFailure { err ->
                     if (err is CancellationException) throw err
                     editor = cur.copy(working = false, progress = null)
                     snack = Snack.RemoveFailed(item.name)
                 }
         }
+        // Runs however the job ends, including when the editor is closed mid-way.
+        if (item.kind == Kind.VIDEO) editorJob?.invokeOnCompletion { WorkProgress.end(run, if (videoDone) 1 else 0) }
     }
 
     private fun pushVersion(e: EditorState, v: Version) {
@@ -282,8 +341,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         replace(e.id) { it.copy(cleaned = v.cleaned) }
     }
 
-    private fun removeImage(item: Item, base: Bitmap, d: Detection, n: Int): Version {
-        val removal = eraser.remove(ImageIo.toRgb(base), d)
+    /** Removes the mark, or returns null when the result would look worse than [base]. */
+    private fun removeImage(item: Item, base: Bitmap, d: Detection, n: Int): Version? {
+        val input = ImageIo.toRgb(base)
+        val removal = eraser.remove(input, d)
+        if (RemovalCheck.assess(input, removal.image, d).worse) return null
         val bmp = ImageIo.toBitmap(removal.image)
         val file = ImageIo.writeCache(context, "item${item.id}_v$n", bmp)
         return Version(bmp, Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled))
@@ -399,7 +461,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // Batch ---------------------------------------------------------------------
 
-    val pendingIds: List<Long> get() = items.filter { it.scan is Scan.Found && it.cleaned == null }.map { it.id }
+    val pendingIds: List<Long> get() = items.filter { it.scan is Scan.Found && it.cleaned == null && !it.keptOriginal }.map { it.id }
     val cleanedIds: List<Long> get() = items.filter { it.cleaned != null }.map { it.id }
 
     fun startBatch() {
@@ -408,29 +470,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         batch = BatchState(ids)
         navigate(Screen.Progress)
         batchJob?.cancel()
+        // A batch of one image is over in a second: no notification for that.
+        val background = ids.size > 1 || ids.any { item(it)?.kind == Kind.VIDEO }
+        val run = if (background) {
+            maybeAskNotifications()
+            WorkProgress.start(context, WorkProgress.Status(0, ids.size, 0f, item(ids[0])?.name.orEmpty()))
+        } else 0L
+        var cleanedCount = 0
         batchJob = viewModelScope.launch {
-            for (id in ids) {
+            for ((index, id) in ids.withIndex()) {
                 val item = item(id) ?: continue
                 val m = item.mark ?: continue
                 val d = item.detection
                 batch = batch?.copy(current = id, currentProgress = 0f)
+                WorkProgress.update(run, WorkProgress.Status(index, ids.size, 0f, item.name))
+                // Success holds the cleaned copy, or null when the smear guard kept the original.
                 val result = runCatching {
                     if (item.kind == Kind.VIDEO) {
-                        removeVideo(item, m) { p -> batch = batch?.copy(currentProgress = p) }
+                        removeVideo(item, m) { p ->
+                            batch = batch?.copy(currentProgress = p)
+                            WorkProgress.update(run, WorkProgress.Status(index, ids.size, p, item.name))
+                        }
                     } else withContext(Dispatchers.Default) {
                         heavy.withPermit {
                             val bmp = ImageIo.decode(context.contentResolver, item.uri)
                             val v = removeImage(item, bmp, d!!, 1)
-                            bmp.recycle(); v.image.recycle()
-                            v.cleaned!!
+                            bmp.recycle()
+                            v?.image?.recycle()
+                            v?.cleaned
                         }
                     }
                 }
                 result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
                 val c = result.getOrNull()
-                if (c != null) replace(id) { it.copy(cleaned = c) }
+                val kept = result.isSuccess && c == null
+                if (c != null) {
+                    cleanedCount++
+                    replace(id) { it.copy(cleaned = c) }
+                }
+                if (kept) replace(id) { it.copy(keptOriginal = true) }
                 batch = batch?.let { b ->
-                    if (c != null) b.copy(finished = b.finished + id) else b.copy(failed = b.failed + id)
+                    when {
+                        c != null -> b.copy(finished = b.finished + id)
+                        kept -> b.copy(kept = b.kept + id)
+                        else -> b.copy(failed = b.failed + id)
+                    }
                 }
             }
             batch = batch?.copy(current = null, running = false)
@@ -438,6 +522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 backStack = backStack.dropLast(1) + Screen.Results
             }
         }
+        if (background) batchJob?.invokeOnCompletion { WorkProgress.end(run, cleanedCount) }
     }
 
     fun stopBatch() {
@@ -471,12 +556,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         save(req)
     }
 
+    /** True when exporting [c] needs one of today's free saves. */
+    private fun costsASave(c: Cleaned): Boolean = !pro && c !in exported
+
+    /** Counts [c] against the free saves the first time it leaves the app. */
+    private fun spend(c: Cleaned) {
+        if (exported.add(c)) {
+            prefs.countSave()
+            prefs.totalExports = prefs.totalExports + 1
+        }
+    }
+
+    /** Runs a save, share or copy that may have waited on the free-limit sheet. */
+    private fun perform(req: SaveRequest) {
+        when (req.action) {
+            Export.SAVE -> save(req)
+            Export.SHARE -> req.ids.firstOrNull()?.let(::share)
+            Export.COPY -> req.ids.firstOrNull()?.let(::copy)
+        }
+    }
+
     private fun save(req: SaveRequest) {
-        val left = prefs.savesLeftToday()
-        val now = req.ids.take(left)
-        val later = req.ids.drop(left)
+        // Files already shared or copied are free; the rest use today's saves in order.
+        var left = prefs.savesLeftToday()
+        val now = ArrayList<Long>()
+        val later = ArrayList<Long>()
+        for (id in req.ids) {
+            val c = item(id)?.cleaned ?: continue
+            when {
+                !costsASave(c) -> now += id
+                left > 0 -> { now += id; left-- }
+                else -> later += id
+            }
+        }
         if (now.isEmpty()) {
-            freeLimit = req
+            if (later.isNotEmpty()) freeLimit = req.copy(ids = later)
             return
         }
         viewModelScope.launch {
@@ -484,24 +598,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var lastUri: Uri? = null
             var lastMime: String? = null
             var videos = 0
+            val screenPx = screenSize()
             for (id in now) {
                 val item = item(id) ?: continue
                 val c = item.cleaned ?: continue
                 val r = runCatching {
                     withContext(Dispatchers.IO) {
                         if (item.kind == Kind.VIDEO) {
-                            ImageIo.saveVideo(context, c.file, ImageIo.outputName(item.name, naming == NamePref.SUFFIX, "mp4"))
+                            val uri = ImageIo.saveVideo(context, c.file, ImageIo.outputName(item.name, naming == NamePref.SUFFIX, "mp4"))
+                            item.thumb?.let { addRecent(item, c, uri, "video/mp4", it) }
+                            uri
                         } else {
                             val jpeg = when (req.format) {
                                 FormatPref.SAME -> item.isJpeg
                                 FormatPref.JPEG -> true
                                 FormatPref.PNG -> false
                             }
-                            val bmp = ImageIo.readCache(c.file)
+                            val full = ImageIo.readCache(c.file)
+                            val bmp = ImageIo.cropTo(full, req.crop, screenPx)
                             try {
-                                ImageIo.saveImage(context, bmp, ImageIo.outputName(item.name, naming == NamePref.SUFFIX, if (jpeg) "jpg" else "png"), jpeg)
+                                val mime = if (jpeg) "image/jpeg" else "image/png"
+                                val uri = ImageIo.saveImage(context, bmp, ImageIo.outputName(item.name, naming == NamePref.SUFFIX, if (jpeg) "jpg" else "png"), jpeg)
+                                addRecent(item, c, uri, mime, bmp)
+                                uri
                             } finally {
-                                bmp.recycle()
+                                if (bmp !== full) bmp.recycle()
+                                full.recycle()
                             }
                         }
                     }
@@ -509,12 +631,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val uri = r.getOrNull()
                 if (uri == null) {
                     val err = r.exceptionOrNull()
+                    if (err is CancellationException) throw err
                     val full = err is IOException && err.message?.contains("ENOSPC") == true ||
                         err?.message?.contains("No space", ignoreCase = true) == true
-                    snack = Snack.SaveFailed(item.name, full, c.file.length(), SaveRequest(now.drop(now.indexOf(id)), req.format))
+                    snack = Snack.SaveFailed(item.name, full, c.file.length(), req.copy(ids = now.drop(now.indexOf(id)) + later))
                     return@launch
                 }
-                prefs.countSave()
+                spend(c)
                 saved++
                 if (item.kind == Kind.VIDEO) videos++
                 lastUri = uri
@@ -528,13 +651,195 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> "${ImageIo.IMAGE_DIR}, ${ImageIo.VIDEO_DIR}"
             }
             snack = Snack.Saved(saved, folder, if (saved == 1) lastUri else null, lastMime)
-            if (later.isNotEmpty()) freeLimit = SaveRequest(later, req.format)
+            if (later.isNotEmpty()) freeLimit = req.copy(ids = later)
+            maybeAskReview()
         }
     }
 
     fun retry(req: SaveRequest) {
         snack = null
-        save(req)
+        perform(req)
+    }
+
+    // Share and copy ------------------------------------------------------------
+
+    /** Sends the cleaned copy to another app. Uses a free save the first time. */
+    fun share(id: Long) {
+        val item = item(id) ?: return
+        val c = item.cleaned ?: return
+        if (costsASave(c) && prefs.savesLeftToday() <= 0) {
+            freeLimit = SaveRequest(listOf(id), format, Export.SHARE)
+            return
+        }
+        viewModelScope.launch {
+            val video = item.kind == Kind.VIDEO
+            val uri = runCatching {
+                withContext(Dispatchers.IO) {
+                    Exporter.stage(context, c.file, ImageIo.outputName(item.name, naming == NamePref.SUFFIX, if (video) "mp4" else "png"))
+                }
+            }.getOrElse { err ->
+                if (err is CancellationException) throw err
+                snack = Snack.Message(R.string.share_failed)
+                return@launch
+            }
+            try {
+                Exporter.share(context, uri, if (video) "video/mp4" else "image/png")
+                spend(c)
+                maybeAskReview()
+            } catch (_: ActivityNotFoundException) {
+                snack = Snack.Message(R.string.no_app_to_share)
+            }
+        }
+    }
+
+    /** Puts the cleaned image on the clipboard. Uses a free save the first time. */
+    fun copy(id: Long) {
+        val item = item(id) ?: return
+        val c = item.cleaned ?: return
+        if (item.kind != Kind.IMAGE) return
+        if (costsASave(c) && prefs.savesLeftToday() <= 0) {
+            freeLimit = SaveRequest(listOf(id), format, Export.COPY)
+            return
+        }
+        viewModelScope.launch {
+            val name = ImageIo.outputName(item.name, naming == NamePref.SUFFIX, "png")
+            val ok = runCatching {
+                val uri = withContext(Dispatchers.IO) { Exporter.stage(context, c.file, name) }
+                Exporter.copy(context, uri, name)
+            }.onFailure { if (it is CancellationException) throw it }.isSuccess
+            if (!ok) {
+                snack = Snack.Message(R.string.copy_failed)
+                return@launch
+            }
+            spend(c)
+            // Android 13 and later show their own confirmation for the clipboard.
+            if (Build.VERSION.SDK_INT < 33) snack = Snack.Message(R.string.copied)
+            maybeAskReview()
+        }
+    }
+
+    /** Shares a copy that was saved earlier, from the Recent list. Costs nothing: it was saved. */
+    fun shareRecent(entry: RecentEntry) {
+        try {
+            Exporter.share(context, entry.uri, entry.mime)
+        } catch (_: ActivityNotFoundException) {
+            snack = Snack.Message(R.string.no_app_to_share)
+        }
+    }
+
+    // Paste ---------------------------------------------------------------------
+
+    /**
+     * Adds the image on the clipboard. It is copied into the app first, because the
+     * permission to read another app's clip ends when the clipboard changes.
+     */
+    fun paste() {
+        val cm = context.getSystemService(ClipboardManager::class.java)
+        val clip = runCatching { cm.primaryClip }.getOrNull()
+        val resolver = context.contentResolver
+        val uri = clip?.let { c ->
+            (0 until c.itemCount).asSequence().mapNotNull { c.getItemAt(it).uri }
+                .firstOrNull { u -> runCatching { resolver.getType(u) }.getOrNull()?.startsWith("image/") == true }
+        }
+        if (uri == null) {
+            snack = Snack.Message(R.string.paste_nothing)
+            return
+        }
+        viewModelScope.launch {
+            val local = runCatching {
+                withContext(Dispatchers.IO) {
+                    val mime = resolver.getType(uri)
+                    val ext = when (mime) {
+                        "image/png" -> "png"
+                        "image/webp" -> "webp"
+                        "image/heic", "image/heif" -> "heic"
+                        else -> "jpg"
+                    }
+                    val shown = ImageIo.displayName(resolver, uri).substringBeforeLast('.').ifBlank { "pasted" }
+                    val dir = File(context.cacheDir, Exporter.PASTE_DIR).apply { mkdirs() }
+                    // A fresh folder per paste keeps the shown name and never overwrites an earlier paste.
+                    val sub = File(dir, System.currentTimeMillis().toString()).apply { mkdirs() }
+                    val file = File(sub, Exporter.safeName("$shown.$ext"))
+                    resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
+                        ?: error("Clip could not be read")
+                    Exporter.uriFor(context, file)
+                }
+            }.getOrElse { err ->
+                if (err is CancellationException) throw err
+                snack = Snack.Message(R.string.paste_failed)
+                return@launch
+            }
+            add(listOf(local))
+        }
+    }
+
+    // Recent --------------------------------------------------------------------
+
+    private fun refreshRecent() {
+        viewModelScope.launch {
+            recent = withContext(Dispatchers.IO) { runCatching { recentStore.pruneMissing() }.getOrDefault(emptyList()) }
+        }
+    }
+
+    /** Records a saved copy. Runs on the IO thread inside the save. */
+    private fun addRecent(item: Item, c: Cleaned, uri: Uri, mime: String, image: Bitmap) {
+        runCatching {
+            val id = "${System.currentTimeMillis()}_${item.id}"
+            val thumb = ImageIo.thumbnail(image, 192)
+            val entry = RecentEntry(id, uri, displayNameOf(uri) ?: item.name, mime, c.method, System.currentTimeMillis(), recentStore.newThumbFile(id))
+            val list = recentStore.add(entry, thumb)
+            if (thumb !== image && thumb !== item.thumb) thumb.recycle()
+            viewModelScope.launch { recent = list }
+        }
+    }
+
+    private fun displayNameOf(uri: Uri): String? = runCatching { ImageIo.displayName(context.contentResolver, uri) }.getOrNull()
+
+    fun clearRecent() {
+        recent = emptyList()
+        viewModelScope.launch(Dispatchers.IO) { recentStore.clear() }
+    }
+
+    fun openRecentFailed() {
+        snack = Snack.Message(R.string.recent_missing)
+        refreshRecent()
+    }
+
+    // One-shot UI requests -------------------------------------------------------
+
+    /** From the Quick Settings tile, the widget or a launcher shortcut. */
+    fun requestPicker() { pickRequested = true }
+    fun pickerShown() { pickRequested = false }
+
+    private fun maybeAskNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || prefs.notificationsAsked) return
+        val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (granted) return
+        prefs.notificationsAsked = true
+        askNotifications = true
+    }
+
+    fun notificationsAsked() { askNotifications = false }
+
+    /** Asks once for a Play review, after the third copy that left the app. */
+    private fun maybeAskReview() {
+        if (prefs.reviewAsked || prefs.totalExports < REVIEW_AFTER) return
+        prefs.reviewAsked = true
+        askReview = true
+    }
+
+    fun reviewShown() { askReview = false }
+
+    /** Width and height of this phone's screen in pixels, for the wallpaper crop. */
+    private fun screenSize(): Pair<Int, Int> {
+        val wm = context.getSystemService(WindowManager::class.java)
+        return if (Build.VERSION.SDK_INT >= 30) {
+            val b = wm.maximumWindowMetrics.bounds
+            b.width() to b.height()
+        } else {
+            val m = context.resources.displayMetrics
+            m.widthPixels to m.heightPixels
+        }
     }
 
     fun dismissFreeLimit() { freeLimit = null }
@@ -548,7 +853,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (BuildConfig.DEBUG) {
             prefs.pro = true; pro = true
             snack = Snack.Message(R.string.debug_pro_on)
-            freeLimit?.let { req -> freeLimit = null; save(req) }
+            freeLimit?.let { req -> freeLimit = null; perform(req) }
         } else {
             snack = Snack.Message(R.string.purchases_not_ready)
         }
@@ -564,8 +869,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             snack = Snack.Message(R.string.debug_ad_granted)
             freeLimit?.let { req ->
                 freeLimit = null
-                save(SaveRequest(req.ids.take(1), req.format))
-                if (req.ids.size > 1) freeLimit = SaveRequest(req.ids.drop(1), req.format)
+                perform(req.copy(ids = req.ids.take(1)))
+                if (req.ids.size > 1) freeLimit = req.copy(ids = req.ids.drop(1))
             }
         } else {
             snack = Snack.Message(R.string.ads_not_ready)
@@ -589,5 +894,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val MAX_VERSIONS = 5
+        const val REVIEW_AFTER = 3
     }
 }

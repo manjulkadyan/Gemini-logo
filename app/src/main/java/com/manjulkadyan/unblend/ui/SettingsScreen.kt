@@ -2,6 +2,9 @@ package com.manjulkadyan.unblend.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.compose.ui.res.stringResource
@@ -25,6 +29,7 @@ import com.manjulkadyan.unblend.FormatPref
 import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.NamePref
 import com.manjulkadyan.unblend.R
+import java.util.Locale
 
 private enum class Picker { FORMAT, NAME, THEME }
 
@@ -67,10 +72,24 @@ fun SettingsScreen(vm: MainViewModel) {
                 SettingRow(stringResource(R.string.format), formatLabels.first { it.first == vm.format }.second, { picker = Picker.FORMAT })
                 Hairline(Modifier.padding(start = Space.l))
                 SettingRow(stringResource(R.string.file_name), nameLabels.first { it.first == vm.naming }.second, { picker = Picker.NAME })
+                if (vm.recent.isNotEmpty()) {
+                    Hairline(Modifier.padding(start = Space.l))
+                    SettingRow(stringResource(R.string.clear_recent), stringResource(R.string.clear_recent_detail), vm::clearRecent)
+                }
             }
             SectionLabel(stringResource(R.string.display))
             Column(Modifier.fillMaxWidth().background(c.surface)) {
                 SettingRow(stringResource(R.string.theme), themeLabels.first { it.first == vm.theme }.second, { picker = Picker.THEME })
+                Hairline(Modifier.padding(start = Space.l))
+                // Android 13 and later keep a language per app; older phones follow the phone.
+                if (Build.VERSION.SDK_INT >= 33) {
+                    SettingRow(stringResource(R.string.language), currentLanguage(), {
+                        val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        try { context.startActivity(intent) } catch (_: ActivityNotFoundException) {}
+                    })
+                } else {
+                    SettingRow(stringResource(R.string.language), stringResource(R.string.language_follows_phone), null)
+                }
             }
             SectionLabel(stringResource(R.string.what_unblend_changes))
             Text(
@@ -106,6 +125,13 @@ fun SettingsScreen(vm: MainViewModel) {
         Picker.THEME -> ChoiceSheet(stringResource(R.string.theme), themeLabels, vm.theme, vm::chooseTheme) { picker = null }
         null -> Unit
     }
+}
+
+/** Name of the language the app shows, in that language. */
+@Composable
+private fun currentLanguage(): String {
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    return locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
 }
 
 private const val SITE = "https://revaramdoot.com"

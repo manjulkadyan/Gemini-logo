@@ -36,7 +36,7 @@ fun ProgressScreen(vm: MainViewModel) {
     val b = vm.batch ?: return
     val rows = b.ids.mapNotNull { vm.item(it) } + vm.items.filter { it.scan is Scan.NotFound }
     val total = b.ids.size
-    val doneCount = b.finished.size + b.failed.size
+    val doneCount = b.finished.size + b.failed.size + b.kept.size
     val current = b.current?.let { vm.item(it) }
     Column(Modifier.fillMaxSize().background(c.ground)) {
         AppBar(
@@ -56,7 +56,7 @@ fun ProgressScreen(vm: MainViewModel) {
                         Text(middleEllipsis(item.name), style = Ub.type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Clip)
                         Spacer(Modifier.height(Space.xs))
                         when {
-                            item.cleaned != null -> ItemStatus(item)
+                            item.cleaned != null || item.id in b.kept -> ItemStatus(item)
                             item.scan is Scan.NotFound -> ItemStatus(item, skippedText = true)
                             item.id == b.current -> {
                                 StatusLine(R.drawable.ic_find, stringResource(R.string.status_removing), c.ink)
