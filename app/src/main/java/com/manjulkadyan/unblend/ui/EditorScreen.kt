@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -136,9 +138,17 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
         val left = (boxW - dstW) / 2f
         val top = (boxH - dstH) / 2f
         fun toImage(p: Offset) = Pair((p.x - left) / scale, (p.y - top) / scale)
+        // With gesture navigation the edge back swipe takes strokes near the screen sides, where the
+        // mark usually sits. Android honours only 200dp of exclusion per edge, so keep a band of that
+        // height across the canvas, centred on the mark when there is one, else on the image bottom.
+        val band = with(density) { 200.dp.toPx() }
+        val bandTop = (d?.let { top + (it.y + it.height / 2f) * scale - band / 2f } ?: (top + dstH - band))
+            .coerceIn(0f, max(0f, boxH - band))
+        val exclusion = Rect(0f, bandTop, boxW, min(boxH, bandTop + band))
 
         Canvas(
             Modifier.fillMaxSize()
+                .then(if (brushing) Modifier.systemGestureExclusion { exclusion } else Modifier)
                 .pointerInput(brushing, scale, left, top) {
                     if (!brushing) return@pointerInput
                     detectDragGestures(
