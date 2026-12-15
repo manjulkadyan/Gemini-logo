@@ -213,6 +213,15 @@
     <string name="watch_ad">1 कॉपी सेव करने के लिए विज्ञापन देखें</string>
     <string name="purchases_not_ready">इस बिल्ड में अभी खरीदारी सेट नहीं है।</string>
     <string name="ads_not_ready">इस बिल्ड में अभी विज्ञापन सेट नहीं हैं।</string>
+    <string name="pro_welcome">Pro में आपका स्वागत है। कोई विज्ञापन नहीं और कोई रोज़ की सीमा नहीं।</string>
+    <string name="plan_not_available">यह प्लान अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।</string>
+    <string name="purchase_failed">खरीदारी पूरी नहीं हुई। आपसे पैसे नहीं लिए गए।</string>
+    <string name="restore_none">इस Google खाते पर कोई Pro खरीदारी नहीं मिली।</string>
+    <string name="restore_failed">Google Play से कनेक्ट नहीं हो सका। कनेक्शन जांचें और फिर कोशिश करें।</string>
+    <string name="ad_not_loaded">अभी कोई विज्ञापन तैयार नहीं है। थोड़ी देर में फिर कोशिश करें।</string>
+    <string name="ads">विज्ञापन</string>
+    <string name="privacy_options">निजता के विकल्प</string>
+    <string name="privacy_options_detail">विज्ञापन आपके डेटा का इस्तेमाल कैसे करें, यह बदलें</string>
     <string name="debug_pro_on">टेस्ट बिल्ड: Pro चालू किया।</string>
     <string name="debug_ad_granted">टेस्ट बिल्ड: 1 और सेव जोड़ा गया।</string>
     <string name="saving">सेव करना</string>

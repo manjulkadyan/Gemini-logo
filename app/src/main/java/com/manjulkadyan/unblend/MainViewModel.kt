@@ -1,6 +1,7 @@
 package com.manjulkadyan.unblend
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
@@ -23,6 +24,11 @@ import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.StaticMarkLearner
 import com.manjulkadyan.unblend.core.WatermarkEraser
+import com.manjulkadyan.unblend.monetize.Ads
+import com.manjulkadyan.unblend.monetize.Billing
+import com.manjulkadyan.unblend.monetize.Ev
+import com.manjulkadyan.unblend.monetize.RemoteFlags
+import com.manjulkadyan.unblend.monetize.Telemetry
 import com.manjulkadyan.unblend.ui.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +65,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var theme by mutableStateOf(prefs.theme); private set
     var format by mutableStateOf(prefs.format); private set
     var naming by mutableStateOf(prefs.naming); private set
-    var pro by mutableStateOf(prefs.pro); private set
+    var pro by mutableStateOf(Billing.pro.value); private set
+    /** Local prices from Google Play, when RevenueCat has loaded them. */
+    var prices by mutableStateOf(Billing.prices.value); private set
+    /** True while a purchase or a restore is running. */
+    var billingBusy by mutableStateOf(false); private set
     var hasSaved by mutableStateOf(prefs.hasSaved); private set
     var recent by mutableStateOf(listOf<RecentEntry>()); private set
 
@@ -67,6 +77,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var pickRequested by mutableStateOf(false); private set
     var askNotifications by mutableStateOf(false); private set
     var askReview by mutableStateOf(false); private set
+    var askInterstitial by mutableStateOf(false); private set
 
     private val recentStore = RecentStore(app)
 
@@ -80,6 +91,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshRecent()
+        viewModelScope.launch { Billing.pro.collect { pro = it } }
+        viewModelScope.launch { Billing.prices.collect { prices = it } }
     }
 
     fun item(id: Long): Item? = items.firstOrNull { it.id == id }
@@ -127,6 +140,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (fresh.isEmpty()) return
         items = items + fresh
+        fresh.count { it.kind == Kind.IMAGE }.takeIf { it > 0 }?.let { Telemetry.event(Ev.IMAGE_OPENED, "count" to it) }
+        fresh.count { it.kind == Kind.VIDEO }.takeIf { it > 0 }?.let { Telemetry.event(Ev.VIDEO_OPENED, "count" to it) }
         if (screen == Screen.Home) backStack = listOf(Screen.Queue)
         fresh.forEach { scan(it) }
     }
@@ -141,6 +156,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val updated = withContext(Dispatchers.Default) {
                 heavy.withPermit { runCatching { if (item.kind == Kind.VIDEO) scanVideo(item) else scanImage(item) } }
             }.getOrElse { item.copy(scan = Scan.CantOpen(R.string.cant_open_detail)) }
+            val kind = if (item.kind == Kind.VIDEO) "video" else "image"
+            when (updated.scan) {
+                is Scan.Found -> Telemetry.event(Ev.MARK_FOUND, "kind" to kind, "exact" to (updated.detection != null))
+                Scan.NotFound -> Telemetry.event(Ev.NO_MARK, "kind" to kind)
+                else -> Unit
+            }
             replace(item.id) { cur -> updated.copy(cleaned = cur.cleaned, savedUri = cur.savedUri, keptOriginal = cur.keptOriginal) }
         }
     }
@@ -518,6 +539,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             batch = batch?.copy(current = null, running = false)
+            batch?.let { b ->
+                Telemetry.event(
+                    Ev.BATCH_COMPLETED, "count" to ids.size, "cleaned" to b.finished.size,
+                    "kept" to b.kept.size, "failed" to b.failed.size,
+                )
+            }
             if (screen == Screen.Progress) {
                 backStack = backStack.dropLast(1) + Screen.Results
             }
@@ -590,7 +617,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (now.isEmpty()) {
-            if (later.isNotEmpty()) freeLimit = req.copy(ids = later)
+            if (later.isNotEmpty()) showFreeLimit(req.copy(ids = later))
             return
         }
         viewModelScope.launch {
@@ -651,7 +678,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> "${ImageIo.IMAGE_DIR}, ${ImageIo.VIDEO_DIR}"
             }
             snack = Snack.Saved(saved, folder, if (saved == 1) lastUri else null, lastMime)
-            if (later.isNotEmpty()) freeLimit = req.copy(ids = later)
+            Telemetry.event(Ev.SAVE_COMPLETED, "count" to saved, "videos" to videos, "pro" to pro)
+            if (later.isNotEmpty()) showFreeLimit(req.copy(ids = later))
+            // A full-screen ad after a batch save, never in the middle of one.
+            else if (saved > 1 && !pro) askInterstitial = true
             maybeAskReview()
         }
     }
@@ -668,7 +698,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val item = item(id) ?: return
         val c = item.cleaned ?: return
         if (costsASave(c) && prefs.savesLeftToday() <= 0) {
-            freeLimit = SaveRequest(listOf(id), format, Export.SHARE)
+            showFreeLimit(SaveRequest(listOf(id), format, Export.SHARE))
             return
         }
         viewModelScope.launch {
@@ -685,6 +715,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 Exporter.share(context, uri, if (video) "video/mp4" else "image/png")
                 spend(c)
+                Telemetry.event(Ev.SHARE_COMPLETED, "kind" to if (video) "video" else "image")
                 maybeAskReview()
             } catch (_: ActivityNotFoundException) {
                 snack = Snack.Message(R.string.no_app_to_share)
@@ -698,7 +729,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = item.cleaned ?: return
         if (item.kind != Kind.IMAGE) return
         if (costsASave(c) && prefs.savesLeftToday() <= 0) {
-            freeLimit = SaveRequest(listOf(id), format, Export.COPY)
+            showFreeLimit(SaveRequest(listOf(id), format, Export.COPY))
             return
         }
         viewModelScope.launch {
@@ -712,6 +743,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             spend(c)
+            Telemetry.event(Ev.COPY_COMPLETED)
             // Android 13 and later show their own confirmation for the clipboard.
             if (Build.VERSION.SDK_INT < 33) snack = Snack.Message(R.string.copied)
             maybeAskReview()
@@ -844,36 +876,110 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissFreeLimit() { freeLimit = null }
 
-    /** Billing and ads are not wired yet. Test builds simulate them so the flow can be tried. */
-    fun openProSheet() { proSheet = true }
-    fun dismissProSheet() { proSheet = false }
+    private fun showFreeLimit(req: SaveRequest) {
+        freeLimit = req
+        Telemetry.event(Ev.FREE_LIMIT_SHOWN, "count" to req.ids.size)
+    }
 
-    fun unlockPro(@Suppress("UNUSED_PARAMETER") plan: ProPlan) {
+    fun interstitialShown() { askInterstitial = false }
+
+    /** The paywall can be turned off from Remote Config, for example during a store review. */
+    val paywallEnabled: Boolean get() = RemoteFlags.paywallEnabled
+
+    fun openProSheet() {
+        proSheet = true
+        Ads.suppressAppOpen = true
+        Telemetry.event(Ev.PAYWALL_SHOWN, "from" to "settings")
+    }
+
+    fun dismissProSheet() {
         proSheet = false
-        if (BuildConfig.DEBUG) {
-            prefs.pro = true; pro = true
-            snack = Snack.Message(R.string.debug_pro_on)
-            freeLimit?.let { req -> freeLimit = null; perform(req) }
-        } else {
-            snack = Snack.Message(R.string.purchases_not_ready)
+        Ads.suppressAppOpen = false
+    }
+
+    fun unlockPro(activity: Activity?, plan: ProPlan) {
+        val planName = plan.name.lowercase()
+        if (!Billing.ready) {
+            proSheet = false
+            // Debug builds without a RevenueCat key turn Pro on, so the paid flow can be tried.
+            if (BuildConfig.DEBUG) {
+                Billing.debugGrant()
+                snack = Snack.Message(R.string.debug_pro_on)
+                freeLimit?.let { req -> freeLimit = null; perform(req) }
+            } else {
+                snack = Snack.Message(R.string.purchases_not_ready)
+            }
+            return
+        }
+        if (activity == null || billingBusy) return
+        billingBusy = true
+        Ads.suppressAppOpen = true
+        Ads.skipNextAppOpen()
+        Telemetry.event(Ev.PURCHASE_STARTED, "plan" to planName)
+        viewModelScope.launch {
+            val r = Billing.purchase(activity, plan)
+            billingBusy = false
+            Ads.suppressAppOpen = false
+            when (r) {
+                Billing.Result.Purchased -> {
+                    Telemetry.event(Ev.PURCHASE_COMPLETED, "plan" to planName)
+                    proSheet = false
+                    snack = Snack.Message(R.string.pro_welcome)
+                    freeLimit?.let { req -> freeLimit = null; perform(req) }
+                }
+                Billing.Result.Cancelled -> Telemetry.event(Ev.PURCHASE_CANCELLED, "plan" to planName)
+                Billing.Result.NotAvailable -> {
+                    Telemetry.event(Ev.PURCHASE_FAILED, "plan" to planName, "reason" to "not_available")
+                    snack = Snack.Message(R.string.plan_not_available)
+                }
+                is Billing.Result.Failed -> {
+                    Telemetry.event(Ev.PURCHASE_FAILED, "plan" to planName, "reason" to "error")
+                    snack = Snack.Message(R.string.purchase_failed)
+                }
+            }
         }
     }
 
     fun restorePurchase() {
-        snack = Snack.Message(if (pro) R.string.pro_active else R.string.purchases_not_ready)
+        if (!Billing.ready) {
+            snack = Snack.Message(if (pro) R.string.pro_active else R.string.purchases_not_ready)
+            return
+        }
+        if (billingBusy) return
+        billingBusy = true
+        viewModelScope.launch {
+            val found = Billing.restore()
+            billingBusy = false
+            Telemetry.event(Ev.RESTORE_COMPLETED, "found" to (found == true))
+            snack = Snack.Message(
+                when (found) {
+                    true -> R.string.pro_active
+                    false -> R.string.restore_none
+                    null -> R.string.restore_failed
+                },
+            )
+        }
     }
 
-    fun watchAd() {
-        if (BuildConfig.DEBUG) {
+    /** True when the free-limit sheet can offer a rewarded ad. */
+    val rewardedEnabled: Boolean get() = RemoteFlags.rewardedEnabled
+
+    fun watchAd(activity: Activity?) {
+        val grant = {
             prefs.grantBonusSave()
-            snack = Snack.Message(R.string.debug_ad_granted)
+            Telemetry.event(Ev.REWARDED_EARNED)
             freeLimit?.let { req ->
                 freeLimit = null
                 perform(req.copy(ids = req.ids.take(1)))
                 if (req.ids.size > 1) freeLimit = req.copy(ids = req.ids.drop(1))
             }
+        }
+        if (activity != null && Ads.showRewarded(activity, onReward = { grant() }, onClosed = {})) return
+        if (BuildConfig.DEBUG && !Ads.ready.value) {
+            grant()
+            snack = Snack.Message(R.string.debug_ad_granted)
         } else {
-            snack = Snack.Message(R.string.ads_not_ready)
+            snack = Snack.Message(R.string.ad_not_loaded)
         }
     }
 

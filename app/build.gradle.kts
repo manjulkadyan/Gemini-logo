@@ -1,8 +1,29 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    // Put on the classpath here, applied below only when Firebase is set up.
+    id("com.google.gms.google-services") apply false
+    id("com.google.firebase.crashlytics") apply false
 }
+
+// Firebase needs app/google-services.json. Without it the app builds and runs, and
+// Analytics, Remote Config and Crashlytics do nothing.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
+// Keys come from local.properties (not in git) or the environment. AdMob falls back to
+// Google's test IDs, so a build without keys only ever shows test ads.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun key(name: String, fallback: String = ""): String =
+    (localProps.getProperty(name) ?: System.getenv(name.uppercase().replace('.', '_')))
+        ?.takeIf { it.isNotBlank() } ?: fallback
 
 android {
     namespace = "com.manjulkadyan.unblend"
@@ -14,6 +35,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+
+        manifestPlaceholders["admobAppId"] = key("admob.appId", "ca-app-pub-3940256099942544~3347511713")
+        buildConfigField("String", "ADMOB_BANNER", "\"${key("admob.banner", "ca-app-pub-3940256099942544/9214589741")}\"")
+        buildConfigField("String", "ADMOB_INTERSTITIAL", "\"${key("admob.interstitial", "ca-app-pub-3940256099942544/1033173712")}\"")
+        buildConfigField("String", "ADMOB_REWARDED", "\"${key("admob.rewarded", "ca-app-pub-3940256099942544/5224354917")}\"")
+        buildConfigField("String", "ADMOB_APP_OPEN", "\"${key("admob.appOpen", "ca-app-pub-3940256099942544/9257395921")}\"")
+        buildConfigField("String", "REVENUECAT_API_KEY", "\"${key("revenuecat.apiKey")}\"")
     }
 
     buildTypes {
@@ -29,7 +57,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions { jvmTarget = "17" }
 
     // Lists English, Korean, Vietnamese and Hindi in the phone's per-app language setting.
     androidResources {
@@ -44,6 +71,10 @@ android {
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 dependencies {
@@ -63,7 +94,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // Google Play's in-app review prompt. It talks to the Play Store app, not the network.
+    // Google Play's in-app review prompt.
     implementation("com.google.android.play:review-ktx:2.0.2")
 
     // Video: frame-by-frame removal on the GPU, sound kept as is.
@@ -71,4 +102,18 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")
+
+    // Firebase: usage events, remote flags and crash reports. No image ever leaves the phone.
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-config")
+    implementation("com.google.firebase:firebase-crashlytics")
+
+    // AdMob ads, and Google's consent form for the EEA and the UK.
+    implementation("com.google.android.gms:play-services-ads:25.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+
+    // RevenueCat: Pro subscriptions through Google Play Billing.
+    implementation("com.revenuecat.purchases:purchases:11.10.0")
 }

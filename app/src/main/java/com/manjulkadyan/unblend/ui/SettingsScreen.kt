@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +29,10 @@ import com.manjulkadyan.unblend.BuildConfig
 import com.manjulkadyan.unblend.FormatPref
 import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.NamePref
+import com.manjulkadyan.unblend.ProPlan
 import com.manjulkadyan.unblend.R
+import com.manjulkadyan.unblend.monetize.Ads
+import com.manjulkadyan.unblend.monetize.findActivity
 import java.util.Locale
 
 private enum class Picker { FORMAT, NAME, THEME }
@@ -39,6 +43,7 @@ fun SettingsScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val open: (String) -> Unit = { url ->
         try {
+            Ads.skipNextAppOpen()
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         } catch (_: ActivityNotFoundException) {
             vm.noBrowser()
@@ -100,11 +105,22 @@ fun SettingsScreen(vm: MainViewModel) {
             Column(Modifier.fillMaxWidth().background(c.surface)) {
                 if (vm.pro) {
                     SettingRow(stringResource(R.string.unblend_pro), stringResource(R.string.pro_active), null)
-                } else {
-                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, stringResource(R.string.price_monthly)), vm::openProSheet)
+                } else if (vm.paywallEnabled) {
+                    val monthly = vm.prices[ProPlan.MONTHLY] ?: stringResource(R.string.price_monthly)
+                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, monthly), vm::openProSheet)
                 }
                 Hairline(Modifier.padding(start = Space.l))
                 SettingRow(stringResource(R.string.restore_purchase), null, vm::restorePurchase)
+            }
+            // Only where the law asks for it (EEA, UK, Switzerland), and only while ads can show.
+            val privacyOptions by Ads.privacyOptionsRequired.collectAsState()
+            if (privacyOptions && !vm.pro) {
+                SectionLabel(stringResource(R.string.ads))
+                Column(Modifier.fillMaxWidth().background(c.surface)) {
+                    SettingRow(stringResource(R.string.privacy_options), stringResource(R.string.privacy_options_detail), {
+                        context.findActivity()?.let(Ads::showPrivacyOptions)
+                    })
+                }
             }
             SectionLabel(stringResource(R.string.about))
             Column(Modifier.fillMaxWidth().background(c.surface)) {

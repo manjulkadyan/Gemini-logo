@@ -240,6 +240,15 @@
     <string name="watch_ad">Watch an ad to save 1 copy</string>
     <string name="purchases_not_ready">Purchases aren’t set up in this build yet.</string>
     <string name="ads_not_ready">Ads aren’t set up in this build yet.</string>
+    <string name="pro_welcome">Welcome to Pro. No ads and no daily limit.</string>
+    <string name="plan_not_available">This plan isn’t available right now. Try again later.</string>
+    <string name="purchase_failed">The purchase didn’t go through. You weren’t charged.</string>
+    <string name="restore_none">No Pro purchase was found for this Google account.</string>
+    <string name="restore_failed">Couldn’t reach Google Play. Check the connection and try again.</string>
+    <string name="ad_not_loaded">No ad is ready yet. Try again in a moment.</string>
+    <string name="ads">Ads</string>
+    <string name="privacy_options">Privacy options</string>
+    <string name="privacy_options_detail">Change how ads use your data</string>
     <string name="debug_pro_on">Test build: Pro turned on.</string>
     <string name="debug_ad_granted">Test build: 1 extra save added.</string>
 

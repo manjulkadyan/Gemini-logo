@@ -204,6 +204,15 @@
     <string name="watch_ad">Xem quảng cáo để lưu 1 bản sao</string>
     <string name="purchases_not_ready">Bản dựng này chưa thiết lập mua hàng.</string>
     <string name="ads_not_ready">Bản dựng này chưa thiết lập quảng cáo.</string>
+    <string name="pro_welcome">Chào mừng bạn đến với Pro. Không quảng cáo, không giới hạn mỗi ngày.</string>
+    <string name="plan_not_available">Gói này hiện không có sẵn. Hãy thử lại sau.</string>
+    <string name="purchase_failed">Giao dịch mua không thành công. Bạn không bị tính phí.</string>
+    <string name="restore_none">Không tìm thấy giao dịch mua Pro cho tài khoản Google này.</string>
+    <string name="restore_failed">Không kết nối được với Google Play. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="ad_not_loaded">Chưa có quảng cáo nào sẵn sàng. Hãy thử lại sau giây lát.</string>
+    <string name="ads">Quảng cáo</string>
+    <string name="privacy_options">Tùy chọn quyền riêng tư</string>
+    <string name="privacy_options_detail">Thay đổi cách quảng cáo dùng dữ liệu của bạn</string>
     <string name="debug_pro_on">Bản thử nghiệm: đã bật Pro.</string>
     <string name="debug_ad_granted">Bản thử nghiệm: đã thêm 1 lượt lưu.</string>
     <string name="saving">Lưu</string>

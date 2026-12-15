@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun HomeScreen(vm: MainViewModel, onPick: () -> Unit) {
     val c = Ub.colors
+    val banner = com.manjulkadyan.unblend.monetize.bannerVisible()
     Column(Modifier.fillMaxSize().background(c.ground)) {
         AppBar(
             title = stringResource(R.string.app_name),
@@ -68,7 +69,8 @@ fun HomeScreen(vm: MainViewModel, onPick: () -> Unit) {
             actions = { UbIconButton(R.drawable.ic_settings, stringResource(R.string.settings), vm::openSettings) },
         )
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .then(if (banner) Modifier else Modifier.navigationBarsPadding())
                 .padding(start = Space.l, end = Space.l, top = Space.huge, bottom = Space.xl),
         ) {
             Text(stringResource(R.string.home_title), style = Ub.type.titleLg, color = c.ink)
@@ -106,6 +108,7 @@ fun HomeScreen(vm: MainViewModel, onPick: () -> Unit) {
                 }
             }
         }
+        com.manjulkadyan.unblend.monetize.HomeBanner()
     }
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,6 +45,7 @@ import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.ProPlan
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.SaveRequest
+import com.manjulkadyan.unblend.monetize.findActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -205,9 +207,11 @@ private fun CropChips(selected: CropPreset, onPick: (CropPreset) -> Unit) {
 private fun PlanPicker(vm: MainViewModel) {
     val c = Ub.colors
     var plan by remember { mutableStateOf(ProPlan.YEARLY) }
-    val monthly = stringResource(R.string.price_monthly)
-    val yearly = stringResource(R.string.price_yearly)
-    val lifetime = stringResource(R.string.price_lifetime)
+    val context = LocalContext.current
+    // Google Play's local price when RevenueCat has it, the built-in price before that.
+    val monthly = vm.prices[ProPlan.MONTHLY] ?: stringResource(R.string.price_monthly)
+    val yearly = vm.prices[ProPlan.YEARLY] ?: stringResource(R.string.price_yearly)
+    val lifetime = vm.prices[ProPlan.LIFETIME] ?: stringResource(R.string.price_lifetime)
     RadioRow(stringResource(R.string.plan_monthly), stringResource(R.string.plan_monthly_detail, monthly), plan == ProPlan.MONTHLY) { plan = ProPlan.MONTHLY }
     RadioRow(stringResource(R.string.plan_yearly), stringResource(R.string.plan_yearly_detail, yearly), plan == ProPlan.YEARLY) { plan = ProPlan.YEARLY }
     RadioRow(
@@ -222,7 +226,8 @@ private fun PlanPicker(vm: MainViewModel) {
             ProPlan.YEARLY -> stringResource(R.string.unlock_pro_yearly, yearly)
             ProPlan.LIFETIME -> stringResource(R.string.unlock_pro_lifetime, lifetime)
         },
-        { vm.unlockPro(plan) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock,
+        { vm.unlockPro(context.findActivity(), plan) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock,
+        enabled = !vm.billingBusy,
     )
     Spacer(Modifier.height(Space.s))
     Text(stringResource(R.string.pro_terms), style = Ub.type.bodySm, color = c.inkMuted)
@@ -235,11 +240,16 @@ fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
         Text(stringResource(R.string.free_used_title), style = Ub.type.title, color = c.ink)
         Spacer(Modifier.height(Space.s))
         Text(pluralStringResource(R.plurals.free_used_body, req.ids.size, req.ids.size), style = Ub.type.body, color = c.inkMuted)
-        Spacer(Modifier.height(Space.m))
-        PlanPicker(vm)
+        val context = LocalContext.current
+        if (vm.paywallEnabled) {
+            Spacer(Modifier.height(Space.m))
+            PlanPicker(vm)
+        }
         Spacer(Modifier.height(Space.l))
-        SecondaryButton(stringResource(R.string.watch_ad), vm::watchAd, Modifier.fillMaxWidth(), icon = R.drawable.ic_play)
-        Spacer(Modifier.height(Space.s))
+        if (vm.rewardedEnabled) {
+            SecondaryButton(stringResource(R.string.watch_ad), { vm.watchAd(context.findActivity()) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play)
+            Spacer(Modifier.height(Space.s))
+        }
         QuietButton(stringResource(R.string.not_now), vm::dismissFreeLimit, Modifier.fillMaxWidth())
     }
 }

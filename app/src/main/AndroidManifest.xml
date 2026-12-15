@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Everything runs on the phone. No library may add network access. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Images are cleaned on the phone. The network is for ads, purchases, analytics and crash reports. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Progress notification while a batch or a video is cleaned in the background. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -13,6 +14,7 @@
 
     <!-- Backups are off: recent results and settings stay on this phone only. -->
     <application
+        android:name=".UnblendApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -23,6 +25,10 @@
         android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Unblend.Starting">
+
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
 
         <activity
             android:name=".MainActivity"

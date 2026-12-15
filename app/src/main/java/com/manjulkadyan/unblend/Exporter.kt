@@ -44,6 +44,7 @@ object Exporter {
         send.clipData = ClipData.newRawUri("", uri)
         val chooser = Intent.createChooser(send, null)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        com.manjulkadyan.unblend.monetize.Ads.skipNextAppOpen()
         context.startActivity(chooser)
     }
 

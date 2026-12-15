@@ -1,0 +1,129 @@
+package com.manjulkadyan.unblend.monetize
+
+import android.app.Activity
+import android.content.Context
+import com.manjulkadyan.unblend.BuildConfig
+import com.manjulkadyan.unblend.Prefs
+import com.manjulkadyan.unblend.ProPlan
+import com.revenuecat.purchases.CustomerInfo
+import com.revenuecat.purchases.LogLevel
+import com.revenuecat.purchases.Offering
+import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.PurchaseParams
+import com.revenuecat.purchases.Purchases
+import com.revenuecat.purchases.PurchasesConfiguration
+import com.revenuecat.purchases.PurchasesTransactionException
+import com.revenuecat.purchases.awaitCustomerInfo
+import com.revenuecat.purchases.awaitOfferings
+import com.revenuecat.purchases.awaitPurchase
+import com.revenuecat.purchases.awaitRestore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Pro subscriptions through RevenueCat. Pro is the "pro" entitlement. Without a RevenueCat key
+ * in the build, [ready] is false and nobody is Pro (debug builds can still turn Pro on to test).
+ */
+object Billing {
+    const val ENTITLEMENT = "pro"
+
+    private lateinit var prefs: Prefs
+    private val _pro = MutableStateFlow(false)
+    val pro: StateFlow<Boolean> = _pro.asStateFlow()
+
+    /** Local prices from Google Play, once the offering loads. Null until then. */
+    private val _prices = MutableStateFlow<Map<ProPlan, String>>(emptyMap())
+    val prices: StateFlow<Map<ProPlan, String>> = _prices.asStateFlow()
+
+    private var offering: Offering? = null
+
+    val ready: Boolean get() = Purchases.isConfigured
+
+    fun init(context: Context) {
+        prefs = Prefs(context)
+        // The last known state, so a cold start offline keeps Pro until RevenueCat answers.
+        _pro.value = prefs.pro
+        val key = BuildConfig.REVENUECAT_API_KEY
+        if (key.isBlank()) {
+            if (!BuildConfig.DEBUG) setPro(false)
+            return
+        }
+        runCatching {
+            if (BuildConfig.DEBUG) Purchases.logLevel = LogLevel.DEBUG
+            Purchases.configure(PurchasesConfiguration.Builder(context, key).build())
+            Purchases.sharedInstance.updatedCustomerInfoListener =
+                com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener { apply(it) }
+        }.onFailure(Telemetry::recordError)
+    }
+
+    /** Refreshes Pro and prices. Safe to call often: RevenueCat caches both. */
+    suspend fun refresh() {
+        if (!ready) return
+        runCatching { apply(Purchases.sharedInstance.awaitCustomerInfo()) }
+        runCatching {
+            val o = Purchases.sharedInstance.awaitOfferings().current
+            offering = o
+            if (o != null) {
+                _prices.value = buildMap {
+                    o.monthly?.let { put(ProPlan.MONTHLY, it.product.price.formatted) }
+                    o.annual?.let { put(ProPlan.YEARLY, it.product.price.formatted) }
+                    o.lifetime?.let { put(ProPlan.LIFETIME, it.product.price.formatted) }
+                }
+            }
+        }
+    }
+
+    sealed interface Result {
+        data object Purchased : Result
+        data object Cancelled : Result
+        data object NotAvailable : Result
+        data class Failed(val message: String?) : Result
+    }
+
+    suspend fun purchase(activity: Activity, plan: ProPlan): Result {
+        if (!ready) return Result.NotAvailable
+        if (offering == null) refresh()
+        val pkg: Package = when (plan) {
+            ProPlan.MONTHLY -> offering?.monthly
+            ProPlan.YEARLY -> offering?.annual
+            ProPlan.LIFETIME -> offering?.lifetime
+        } ?: return Result.NotAvailable
+        return try {
+            val r = Purchases.sharedInstance.awaitPurchase(PurchaseParams.Builder(activity, pkg).build())
+            apply(r.customerInfo)
+            if (_pro.value) Result.Purchased else Result.Failed(null)
+        } catch (e: PurchasesTransactionException) {
+            if (e.userCancelled) Result.Cancelled else Result.Failed(e.message)
+        } catch (e: Exception) {
+            Telemetry.recordError(e)
+            Result.Failed(e.message)
+        }
+    }
+
+    /** Returns true when a Pro purchase came back. */
+    suspend fun restore(): Boolean? {
+        if (!ready) return null
+        return try {
+            apply(Purchases.sharedInstance.awaitRestore())
+            _pro.value
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Debug builds without a RevenueCat key: turns Pro on so the paid flow can be tried. */
+    fun debugGrant() {
+        if (BuildConfig.DEBUG) setPro(true)
+    }
+
+    private fun apply(info: CustomerInfo) {
+        setPro(info.entitlements.active.containsKey(ENTITLEMENT))
+    }
+
+    private fun setPro(v: Boolean) {
+        prefs.pro = v
+        _pro.value = v
+        Telemetry.setPro(v)
+    }
+}

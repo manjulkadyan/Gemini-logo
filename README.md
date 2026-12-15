@@ -14,7 +14,11 @@ An Android app that takes the visible AI mark off images and videos, fully offli
 - **Brush.** Paint over anything the auto pass missed and it is filled from the surroundings.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
-- **Private.** No internet permission, no account, Photo Picker only (no storage permission).
+- **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
+  Picker only (no storage permission). The app uses the network only for ads, Pro purchases,
+  usage analytics and crash reports.
+- **Free and Pro.** Free users get a daily number of saves, can watch a rewarded ad for one more
+  save, and see ads. Unblend Pro (RevenueCat) removes the daily limit and all ads.
 
 Only the visible mark is touched. Invisible SynthID watermarks and C2PA Content Credentials stay in the
 file on purpose, and the app tells people the image is still AI-made before their first save.
@@ -56,6 +60,54 @@ Requires JDK 17 and the Android SDK (API 35).
 ```
 
 CI builds the debug APK on every push and uploads it as the `unblend-debug-apk` artifact.
+
+## Setup for Firebase, AdMob and RevenueCat
+
+The app builds and runs without any of these keys. Without them, Firebase does nothing, AdMob
+shows Google's test ads, and Pro cannot be bought (debug builds can turn Pro on to test the flow).
+
+1. **Firebase.** Create an Android app with the ID `com.manjulkadyan.unblend` in the Firebase
+   console. Put the downloaded `google-services.json` in `app/`. The Google Services and
+   Crashlytics Gradle plugins apply only when that file exists. Do not commit the file.
+2. **Remote Config.** You can set these keys in the Firebase console. The app has a default for each:
+
+   | Key | Default | Effect |
+   | --- | --- | --- |
+   | `free_saves_per_day` | 3 | Free saves each day |
+   | `ads_enabled` | true | Turns all ads on or off |
+   | `banner_enabled` | true | Banner on the home screen |
+   | `interstitial_enabled` | true | Full-screen ad after a batch save |
+   | `interstitial_min_interval_seconds` | 180 | Minimum time between two interstitials |
+   | `app_open_enabled` | true | Ad when the app comes back to the foreground |
+   | `rewarded_enabled` | true | "Watch an ad" button for one extra save |
+   | `paywall_enabled` | true | Pro plans in the free-saves sheet and in Settings |
+
+3. **AdMob.** Create the app and four ad units (banner, interstitial, rewarded, app open) in
+   AdMob. Add the IDs to `local.properties`:
+
+   ```properties
+   admob.appId=ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX
+   admob.banner=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+   admob.interstitial=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+   admob.rewarded=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+   admob.appOpen=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+   ```
+
+   Also set up the GDPR consent message under Privacy and messaging in AdMob. The app shows it
+   through Google's User Messaging Platform, and Settings gets a "Privacy options" row where the
+   law requires one.
+4. **Google Play Console.** Create the Pro products: a monthly and a yearly subscription, and a
+   one-time lifetime product if you want one.
+5. **RevenueCat.** Connect the Play app, import the products, and create an entitlement with the
+   ID `pro`. Attach every Pro product to it. Make a current offering with the Monthly, Annual and
+   Lifetime packages. Put the Google public API key in `local.properties`:
+
+   ```properties
+   revenuecat.apiKey=goog_XXXXXXXXXXXXXXXXXXXXXXXX
+   ```
+
+CI can pass the same values as environment variables, for example `ADMOB_APPID` and
+`REVENUECAT_APIKEY`.
 
 To benchmark the engine on your own images:
 

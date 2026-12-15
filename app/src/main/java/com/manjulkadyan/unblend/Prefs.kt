@@ -1,16 +1,17 @@
 package com.manjulkadyan.unblend
 
 import android.content.Context
+import com.manjulkadyan.unblend.monetize.RemoteFlags
 import com.manjulkadyan.unblend.ui.ThemeMode
 import java.time.LocalDate
 
 enum class FormatPref { SAME, JPEG, PNG }
 enum class NamePref { SUFFIX, SAME }
 
-/** Pro plans. Prices live in string resources until Play Billing supplies local ones. */
+/** Pro plans. Prices come from Google Play through RevenueCat, with string resources as a fallback. */
 enum class ProPlan { MONTHLY, YEARLY, LIFETIME }
 
-/** Small settings store. Free saves reset at local midnight. */
+/** Small settings store. Free saves reset at local midnight. [pro] caches the last known Pro state. */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("unblend", Context.MODE_PRIVATE)
 
@@ -53,8 +54,8 @@ class Prefs(context: Context) {
     fun savesLeftToday(): Int {
         if (pro) return Int.MAX_VALUE
         val today = LocalDate.now().toString()
-        if (sp.getString("saves_day", null) != today) return FREE_SAVES_PER_DAY + 0
-        return (FREE_SAVES_PER_DAY + sp.getInt("saves_bonus", 0) - sp.getInt("saves_used", 0)).coerceAtLeast(0)
+        if (sp.getString("saves_day", null) != today) return RemoteFlags.freeSavesPerDay
+        return (RemoteFlags.freeSavesPerDay + sp.getInt("saves_bonus", 0) - sp.getInt("saves_used", 0)).coerceAtLeast(0)
     }
 
     fun countSave() {
@@ -73,9 +74,5 @@ class Prefs(context: Context) {
         if (sp.getString("saves_day", null) != today) {
             sp.edit().putString("saves_day", today).putInt("saves_used", 0).putInt("saves_bonus", 0).apply()
         }
-    }
-
-    companion object {
-        const val FREE_SAVES_PER_DAY = 3
     }
 }

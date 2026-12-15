@@ -14,7 +14,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
+import com.manjulkadyan.unblend.monetize.Ads
+import com.manjulkadyan.unblend.monetize.Billing
 import com.manjulkadyan.unblend.ui.ThemeMode
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import com.manjulkadyan.unblend.ui.UnblendApp
 import com.manjulkadyan.unblend.ui.UnblendTheme
 
@@ -27,6 +32,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleShare(intent)
+        Ads.gatherConsent(this)
+        lifecycleScope.launch {
+            Billing.refresh()
+            Billing.pro.drop(1).collect { pro ->
+                Ads.onProChanged(pro)
+                if (!pro) Ads.gatherConsent(this@MainActivity)
+            }
+        }
         setContent {
             SystemBarsFollowTheme(vm.theme)
             UnblendTheme(vm.theme) { UnblendApp(vm) }
@@ -60,6 +73,13 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         AppVisibility.foreground = false
         super.onStop()
+    }
+
+    /** The photo picker, a share sheet or a web page: coming back from them is no new visit. */
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        Ads.skipNextAppOpen()
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     override fun onNewIntent(intent: Intent) {

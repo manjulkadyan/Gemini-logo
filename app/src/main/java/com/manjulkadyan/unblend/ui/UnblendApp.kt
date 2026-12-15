@@ -89,6 +89,14 @@ fun UnblendApp(vm: MainViewModel) {
         }
     }
 
+    // A full-screen ad after a batch save. Ads decides if one is due.
+    LaunchedEffect(vm.askInterstitial) {
+        if (!vm.askInterstitial) return@LaunchedEffect
+        vm.interstitialShown()
+        delay(600)
+        (context as? Activity)?.let(com.manjulkadyan.unblend.monetize.Ads::maybeShowInterstitial)
+    }
+
     BackHandler(enabled = vm.backStack.size > 1) { vm.back() }
 
     // Compose gives the first button focus when a screen opens, which draws a grey box.
