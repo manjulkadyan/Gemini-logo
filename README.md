@@ -52,7 +52,7 @@ re-compressed or cropped variants, and raises no false alarm on 29 logo-free cro
 
 ## Build
 
-Requires JDK 17 and the Android SDK (API 35).
+Requires JDK 17 and the Android SDK (API 36).
 
 ```bash
 ./gradlew :core:test          # engine tests (no Android SDK needed)
