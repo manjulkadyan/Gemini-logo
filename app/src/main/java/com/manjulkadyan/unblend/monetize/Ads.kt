@@ -40,6 +40,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 object Ads {
     private lateinit var app: Application
     private val started = AtomicBoolean(false)
+    /** A consent check is running, so a retry never opens a second form. */
+    private var gathering = false
+    /** A rewarded ad request is running. */
+    private var rewardedLoading = false
 
     private val _ready = MutableStateFlow(false)
     /** True when consent allows ads and the SDK is running. */
@@ -104,15 +108,18 @@ object Ads {
      * Call from the activity on every launch: Google caches the answer.
      */
     fun gatherConsent(activity: Activity) {
-        if (noAds) return
+        if (noAds || gathering) return
+        gathering = true
         val info = UserMessagingPlatform.getConsentInformation(activity)
         val params = ConsentRequestParameters.Builder().build()
         info.requestConsentInfoUpdate(activity, params, {
             UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                gathering = false
                 updatePrivacy(info)
                 if (info.canRequestAds()) start()
             }
         }, {
+            gathering = false
             // No answer (offline, for example): use the consent given before, if any.
             updatePrivacy(info)
             if (info.canRequestAds()) start()
@@ -190,17 +197,29 @@ object Ads {
     // Rewarded -----------------------------------------------------------------
 
     private fun loadRewarded() {
-        if (rewarded != null) return
+        if (rewarded != null || rewardedLoading) return
+        rewardedLoading = true
         RewardedAd.load(app, BuildConfig.ADMOB_REWARDED, request(), object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) {
+                rewardedLoading = false
                 ad.onPaidEventListener = paid("rewarded", ad.adUnitId)
                 rewarded = ad; _rewardedReady.value = true
             }
             override fun onAdFailedToLoad(e: LoadAdError) {
+                rewardedLoading = false
                 rewarded = null; _rewardedReady.value = false
                 loadFailed("rewarded", e)
             }
         })
+    }
+
+    /**
+     * Asks for a rewarded ad again when none is ready, for example after a failed load. If the app
+     * started offline the ad SDK never started, so this runs the consent check again first.
+     */
+    fun ensureRewarded(activity: Activity) {
+        if (noAds || !RemoteFlags.rewardedEnabled) return
+        if (_ready.value) loadRewarded() else gatherConsent(activity)
     }
 
     /**

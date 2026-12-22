@@ -164,7 +164,7 @@ fun QueueScreen(vm: MainViewModel, onPick: () -> Unit) {
         AppBar(
             title = if (anyVideo) pluralStringResource(R.plurals.queue_title_files, items.size, items.size)
             else pluralStringResource(R.plurals.queue_title, items.size, items.size),
-            navigation = { UbIconButton(R.drawable.ic_close, stringResource(R.string.close), vm::closeQueue) },
+            navigation = { UbIconButton(R.drawable.ic_close, stringResource(R.string.close), vm::leaveQueue) },
             actions = { UbIconButton(R.drawable.ic_add, stringResource(R.string.add_images), onPick) },
         )
         val banner = when {

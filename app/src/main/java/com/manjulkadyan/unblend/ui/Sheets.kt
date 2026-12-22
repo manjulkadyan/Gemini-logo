@@ -25,6 +25,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.SaveRequest
 import com.manjulkadyan.unblend.monetize.Ads
 import com.manjulkadyan.unblend.monetize.findActivity
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -275,6 +277,18 @@ fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
         Spacer(Modifier.height(Space.l))
         if (vm.rewardedEnabled) {
             val ready by Ads.rewardedReady.collectAsState()
+            // One failed load must not leave the button on "Ad loading" for good. Ask again while the
+            // sheet is open, with longer and longer gaps.
+            LaunchedEffect(ready) {
+                if (ready) return@LaunchedEffect
+                val activity = context.findActivity() ?: return@LaunchedEffect
+                var wait = AD_RETRY_FIRST_MS
+                while (true) {
+                    Ads.ensureRewarded(activity)
+                    delay(wait)
+                    wait = (wait * 2).coerceAtMost(AD_RETRY_MAX_MS)
+                }
+            }
             val available = ready || vm.rewardedAvailable
             val pending = req.ids.size
             val granted = minOf(pending, vm.savesPerAd)
@@ -290,6 +304,25 @@ fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
             Spacer(Modifier.height(Space.s))
         }
         QuietButton(stringResource(R.string.not_now), vm::dismissFreeLimit, Modifier.fillMaxWidth())
+    }
+}
+
+private const val AD_RETRY_FIRST_MS = 5_000L
+private const val AD_RETRY_MAX_MS = 60_000L
+
+/** Asked before the file list closes while it still holds cleaned copies that were never saved. */
+@Composable
+fun LeaveSheet(vm: MainViewModel) {
+    val c = Ub.colors
+    UbSheet(vm::stayInQueue) {
+        Text(stringResource(R.string.leave_title), style = Ub.type.title, color = c.ink)
+        Spacer(Modifier.height(Space.s))
+        Text(stringResource(R.string.leave_body), style = Ub.type.body, color = c.inkMuted)
+        Spacer(Modifier.height(Space.xl))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            SecondaryButton(stringResource(R.string.leave), vm::closeQueue, Modifier.weight(1f))
+            PrimaryButton(stringResource(R.string.leave_stay), vm::stayInQueue, Modifier.weight(1f))
+        }
     }
 }
 
@@ -316,4 +349,3 @@ fun <T> ChoiceSheet(title: String, options: List<Pair<T, String>>, selected: T, 
         }
     }
 }
-
