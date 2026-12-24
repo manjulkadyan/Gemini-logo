@@ -53,7 +53,7 @@ class StaticMarkLearner(
         for (yy in by until by + bh) for (xx in bx until bx + bw) mask[yy * w + xx] = true
         for ((t, f) in frames.withIndex()) {
             val bg = f.copy()
-            Inpainter.inpaint(bg, mask)
+            Inpainter.fill(bg, mask)
             for (yy in 0 until bh) for (xx in 0 until bw) {
                 val i = (by + yy) * w + bx + xx
                 val p = f.pixels[i]

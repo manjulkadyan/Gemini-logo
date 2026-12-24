@@ -94,6 +94,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Runs the bundled AI fill model on the phone, on the GPU where it can.
+    val litert = "2.5.0"
+    implementation("com.google.ai.edge.litert:litert:$litert")
+    implementation("com.google.ai.edge.litert:litert-gpu:$litert")
+
     // Google Play's in-app review prompt.
     implementation("com.google.android.play:review-ktx:2.0.2")
 

@@ -504,6 +504,11 @@ private fun BrushPanel(vm: MainViewModel, e: EditorState) {
         valueRange = 8f..128f,
         colors = SliderDefaults.colors(thumbColor = c.ink, activeTrackColor = c.ink, inactiveTrackColor = c.line),
     )
+    if (e.working) {
+        Text(stringResource(R.string.working), style = Ub.type.caption, color = c.inkMuted)
+        Spacer(Modifier.height(Space.xs))
+        ThinProgress(e.progress ?: 0f)
+    }
     Spacer(Modifier.height(Space.s))
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         SecondaryButton(stringResource(R.string.clear), vm::clearStrokes, Modifier.weight(1f), enabled = e.strokes.isNotEmpty() && !e.working)

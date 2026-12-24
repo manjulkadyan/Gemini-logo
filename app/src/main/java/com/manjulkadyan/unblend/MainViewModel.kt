@@ -34,6 +34,7 @@ import com.manjulkadyan.unblend.ui.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -49,6 +50,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
     private val eraser = WatermarkEraser()
     private val learner = StaticMarkLearner()
+    private val aiFill = AiFill(app)
     private val prefs = Prefs(app)
 
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
@@ -300,6 +302,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editorJob?.cancel()
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
+        // Waits for a running fill to stop, so not on the main thread.
+        viewModelScope.launch(Dispatchers.Default) { aiFill.close() }
     }
 
     fun setMode(mode: EditMode) {
@@ -481,16 +485,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun fillBrushed() {
         val e = editor ?: return
-        val base = e.current ?: return
         if (e.strokes.isEmpty()) return
         Telemetry.event(Ev.BRUSH_USED, "strokes" to e.strokes.size)
-        editor = e.copy(working = true)
+        fillMask("brush") { w, h -> BrushMask.rasterize(e.strokes, e.brushPx / 2f, w, h) }
+    }
+
+    /**
+     * Fills an area of the open image with the AI fill and adds the result as an undo step. Every
+     * tool that selects something to erase ends here. [mask] gets the image width and height, runs
+     * off the main thread, and returns one entry per pixel, true where the image should be filled.
+     */
+    fun fillMask(tool: String, mask: (Int, Int) -> BooleanArray) {
+        val e = editor ?: return
+        val base = e.current ?: return
+        if (e.working) return
+        editor = e.copy(working = true, progress = null)
         editorJob = viewModelScope.launch {
             val v = withContext(Dispatchers.Default) {
                 heavy.withPermit {
                     runCatching {
-                        val mask = BrushMask.rasterize(e.strokes, e.brushPx / 2f, base.image.width, base.image.height)
-                        val removal = eraser.eraseMask(ImageIo.toRgb(base.image), mask)
+                        val filler = aiFill.filler { p ->
+                            ensureActive()
+                            viewModelScope.launch { editor?.let { if (it.id == e.id && it.working) editor = it.copy(progress = p) } }
+                        }
+                        val area = mask(base.image.width, base.image.height)
+                        val removal = eraser.eraseMask(ImageIo.toRgb(base.image), area, filler)
+                        Telemetry.event(Ev.AREA_FILLED, "tool" to tool, "engine" to aiFill.lastEngine.name.lowercase())
                         val bmp = ImageIo.toBitmap(removal.image)
                         val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
                         val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
@@ -500,7 +520,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             val cur = editor ?: return@launch
             if (v == null) {
-                editor = cur.copy(working = false)
+                editor = cur.copy(working = false, progress = null)
                 snack = Snack.RemoveFailed(item(e.id)?.name ?: "")
             } else {
                 pushVersion(cur, v)
