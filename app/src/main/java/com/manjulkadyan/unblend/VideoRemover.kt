@@ -13,7 +13,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
-import com.manjulkadyan.unblend.core.OverlayMark
+import com.manjulkadyan.unblend.core.VideoFix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -21,14 +21,14 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Re-encodes a video with the logo removed from every frame. Sound is kept as is. */
+/** Re-encodes a video with the marks removed from every frame. Sound is kept as is. */
 @UnstableApi
 object VideoRemover {
 
     suspend fun remove(
         context: Context,
         source: Uri,
-        mark: OverlayMark,
+        fix: VideoFix,
         output: File,
         onProgress: (Float) -> Unit,
     ): File = withContext(Dispatchers.Main) {
@@ -53,7 +53,7 @@ object VideoRemover {
                 })
                 .build()
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source))
-                .setEffects(Effects(emptyList(), listOf(UnblendEffect(mark))))
+                .setEffects(Effects(emptyList(), listOfNotNull(fix.mark?.let(::UnblendEffect), fix.area?.let { MarkedAreaEffect(it) })))
                 .build()
             val holder = ProgressHolder()
             poll = Runnable {

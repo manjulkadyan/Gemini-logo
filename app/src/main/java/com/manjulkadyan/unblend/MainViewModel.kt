@@ -23,6 +23,7 @@ import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.StaticMarkLearner
+import com.manjulkadyan.unblend.core.VideoFix
 import com.manjulkadyan.unblend.core.WatermarkEraser
 import com.manjulkadyan.unblend.monetize.Ads
 import com.manjulkadyan.unblend.monetize.Billing
@@ -440,7 +441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @OptIn(UnstableApi::class)
     private suspend fun removeVideo(item: Item, m: OverlayMark, onProgress: (Float) -> Unit): Cleaned {
         val out = File(File(context.cacheDir, "cleaned"), "item${item.id}.mp4")
-        VideoRemover.remove(context, item.uri, m, out, onProgress)
+        VideoRemover.remove(context, item.uri, VideoFix(mark = m), out, onProgress)
         // A learned shape is itself an estimate, so the result is never called exact.
         val method = if (m.learned) Removal.Method.PARTLY_ESTIMATED else Removal.Method.EXACT
         return Cleaned(out, method, m.coverage, 0, m.region, BooleanArray(m.width * m.height))
