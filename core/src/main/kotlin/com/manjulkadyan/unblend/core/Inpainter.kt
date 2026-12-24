@@ -10,17 +10,22 @@ import kotlin.math.min
  */
 object Inpainter : MaskFiller {
 
+    /** Areas that fit together in a square of this side are filled in one crop. */
+    private const val AREA_ROOM = 256
+
     override fun fill(image: RgbImage, mask: BooleanArray) {
         require(mask.size == image.pixels.size) { "Mask does not match image" }
         val w = image.width
         val h = image.height
-        var minX = w; var minY = h; var maxX = -1; var maxY = -1
-        for (y in 0 until h) for (x in 0 until w) if (mask[y * w + x]) {
-            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
-        }
-        if (maxX < 0) return
+        // One crop per separate area, so marks in two corners do not need the whole photo as floats.
+        for (area in MaskAreas.find(mask, w, h, AREA_ROOM)) fillArea(image, mask, area)
+    }
 
-        // Work only on the masked bounding box plus a ring of known context.
+    /** Works only on [area] plus a ring of known context. Masked pixels of other areas stay unknown. */
+    private fun fillArea(image: RgbImage, mask: BooleanArray, area: Region) {
+        val w = image.width
+        val h = image.height
+        val minX = area.x; val minY = area.y; val maxX = area.right - 1; val maxY = area.bottom - 1
         val pad = max(8, max(maxX - minX, maxY - minY) / 2)
         val x0 = max(0, minX - pad); val y0 = max(0, minY - pad)
         val x1 = min(w - 1, maxX + pad); val y1 = min(h - 1, maxY + pad)
