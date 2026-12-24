@@ -130,7 +130,7 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
     val brushing = e.mode == EditMode.BRUSH
     val picking = e.mode == EditMode.OBJECT
     val filmArgb = c.markFilm.toArgb()
-    val picked = remember(e.objects, filmArgb) { e.objects.map { it to maskOverlay(it.mask, it.region.width, it.region.height, filmArgb) } }
+    val picked = remember(e.objects, filmArgb) { e.objects.map { it.area to maskOverlay(it.area.mask, it.area.region.width, it.area.region.height, filmArgb) } }
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas)) {
         val pad = with(density) { Space.l.toPx() }
@@ -564,7 +564,12 @@ private fun ObjectPanel(vm: MainViewModel, e: EditorState) {
         Spacer(Modifier.height(Space.xs))
         ThinProgress(e.progress ?: 0f)
     }
-    Spacer(Modifier.height(Space.m))
+    Spacer(Modifier.height(Space.s))
+    SecondaryButton(
+        stringResource(R.string.object_next_area), vm::nextArea, Modifier.fillMaxWidth(),
+        enabled = ready && e.objects.last().hasOthers,
+    )
+    Spacer(Modifier.height(Space.s))
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         SecondaryButton(stringResource(R.string.clear), vm::clearObjects, Modifier.weight(1f), enabled = ready)
         PrimaryButton(

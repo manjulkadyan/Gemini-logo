@@ -95,6 +95,28 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
+/** The sheet that offers to download an AI model, and shows the download. */
+data class ModelRequest(
+    val model: AiModel,
+    val state: State = State.ASK,
+    val progress: Float = 0f,
+    /** Mobile data or another connection that may cost money. */
+    val metered: Boolean = false,
+    /** The tool can also work without the model, with a simpler result. */
+    val hasQuick: Boolean = false,
+) {
+    enum class State { ASK, DOWNLOADING, FAILED, NO_SPACE }
+}
+
+/** An object picked by tapping. A tap can mean a part or the whole, so it has one or more [areas]. */
+class PickedObject(private val areas: List<ObjectSelection>, private val index: Int = 0) {
+    val area: ObjectSelection get() = areas[index]
+    val hasOthers: Boolean get() = areas.size > 1
+
+    fun next() = PickedObject(areas, (index + 1) % areas.size)
+    fun contains(x: Int, y: Int): Boolean = area.contains(x, y)
+}
+
 enum class EditMode { AUTO, BRUSH, OBJECT }
 enum class EditView { EDIT, COMPARE, CHANGES }
 
@@ -112,7 +134,7 @@ data class EditorState(
     val brushPx: Float = 32f,
     val brushedPixels: Int = 0,
     /** Objects picked by tapping, in the order they were tapped. */
-    val objects: List<ObjectSelection> = emptyList(),
+    val objects: List<PickedObject> = emptyList(),
     /** Where the tap being looked at landed, in image pixels. */
     val tap: Pair<Float, Float>? = null,
     val showMark: Boolean = true,

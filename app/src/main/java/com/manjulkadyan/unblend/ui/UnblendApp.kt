@@ -126,6 +126,7 @@ fun UnblendApp(vm: MainViewModel) {
     vm.freeLimit?.let { FreeLimitSheet(vm, it) }
     if (vm.proSheet) ProSheet(vm)
     if (vm.confirmLeave) LeaveSheet(vm)
+    vm.modelRequest?.let { ModelSheet(vm, it) }
 }
 
 @Composable

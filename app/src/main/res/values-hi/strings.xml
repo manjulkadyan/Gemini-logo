@@ -102,9 +102,13 @@
     <string name="fill_brushed_area">ब्रश किया हिस्सा भरें</string>
     <string name="brush_video_off">ब्रश सिर्फ़ इमेज पर काम करता है।</string>
     <string name="object_hint">किसी चीज़ को चुनने के लिए उस पर टैप करें।</string>
-    <string name="object_hint_more">और चीज़ें जोड़ने के लिए टैप करें, या चुनी हुई चीज़ को हटाने के लिए उस पर फिर टैप करें।</string>
+    <string name="object_hint_more">और जोड़ने के लिए टैप करें, हटाने के लिए चुनी हुई चीज़ पर फिर टैप करें। ज़्यादा या कम चुना गया? हिस्सा बदलें।</string>
     <string name="object_finding">चीज़ ढूंढी जा रही है…</string>
     <string name="object_not_found">वहां कोई साफ़ चीज़ नहीं मिली। उसके बीच में टैप करें, या ब्रश इस्तेमाल करें।</string>
+    <string name="object_next_area">हिस्सा बदलें</string>
+    <string name="object_selection">चीज़ चुनना</string>
+    <string name="objects_title">चीज़ चुनने की सुविधा डाउनलोड करें?</string>
+    <string name="objects_body">यह सुविधा उस चीज़ को ढूंढती है जिस पर आप टैप करते हैं। इसके लिए एक बार %1$s डाउनलोड करना होगा। उसके बाद यह ऑफ़लाइन चलती है और आपकी फ़ोटो इसी फ़ोन पर रहती हैं।</string>
     <string name="object_failed">इस फ़ोन पर चीज़ें नहीं ढूंढी जा सकीं। ब्रश इस्तेमाल करें।</string>
     <plurals name="objects_selected">
         <item quantity="one">%d चीज़ चुनी गई</item>
@@ -303,4 +307,22 @@
     <string name="leave_body">जो साफ़ की गई कॉपी सेव नहीं हुई हैं, वे इस सूची से हट जाएंगी। आपकी मूल फ़ाइलें गैलरी में रहेंगी।</string>
     <string name="leave">बाहर जाएं</string>
     <string name="leave_stay">यहीं रहें</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">AI फ़िल डाउनलोड करें?</string>
+    <string name="ai_fill_body">AI फ़िल उस जगह के पीछे जो था उसे फिर से बनाता है। इसके लिए एक बार %1$s डाउनलोड करना होगा। उसके बाद यह ऑफ़लाइन चलता है और आपकी फ़ोटो इसी फ़ोन पर रहती हैं।</string>
+    <string name="model_metered">आप मोबाइल डेटा पर हैं, इसलिए इसका शुल्क लग सकता है।</string>
+    <string name="model_failed">डाउनलोड रुक गया। कनेक्शन जांचें और फिर कोशिश करें। यह वहीं से जारी रहेगा जहां रुका था।</string>
+    <string name="model_no_space">फ़ोन में जगह कम है। कुछ जगह खाली करें और फिर कोशिश करें।</string>
+    <string name="model_downloading">डाउनलोड हो रहा है, %1$d%%</string>
+    <string name="model_stop">रोकें</string>
+    <string name="model_download">%1$s डाउनलोड करें</string>
+    <string name="model_retry">फिर कोशिश करें</string>
+    <string name="quick_fill">क्विक फ़िल इस्तेमाल करें</string>
+    <string name="quick_fill_detail">क्विक फ़िल आसपास के रंग फैलाता है। इसमें डाउनलोड नहीं चाहिए, पर बारीकियां धुंधली हो जाती हैं।</string>
+    <string name="ai_models">AI टूल</string>
+    <string name="ai_fill">AI फ़िल</string>
+    <string name="model_not_downloaded">डाउनलोड नहीं है। पाने के लिए टैप करें, %1$s।</string>
+    <string name="model_delete">AI डाउनलोड हटाएं</string>
+    <string name="model_delete_detail">%1$s जगह खाली होगी। आप इन्हें फिर डाउनलोड कर सकते हैं।</string>
 </resources>

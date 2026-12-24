@@ -97,9 +97,13 @@
     <string name="fill_brushed_area">Lấp vùng đã tô</string>
     <string name="brush_video_off">Cọ chỉ dùng được cho ảnh.</string>
     <string name="object_hint">Chạm vào vật thể để chọn.</string>
-    <string name="object_hint_more">Chạm thêm để chọn tiếp, hoặc chạm vào vật đã chọn để bỏ ra.</string>
+    <string name="object_hint_more">Chạm thêm để chọn tiếp, chạm lại để bỏ ra. Vùng chọn chưa đúng? Hãy đổi vùng chọn.</string>
     <string name="object_finding">Đang tìm vật thể…</string>
     <string name="object_not_found">Không thấy vật thể rõ ràng ở đó. Hãy chạm vào giữa vật, hoặc dùng cọ.</string>
+    <string name="object_next_area">Đổi vùng chọn</string>
+    <string name="object_selection">Chọn vật thể</string>
+    <string name="objects_title">Tải tính năng chọn vật thể?</string>
+    <string name="objects_body">Tính năng này tìm vật thể bạn chạm vào. Bạn cần tải %1$s một lần. Sau đó tính năng này hoạt động ngoại tuyến và ảnh vẫn ở trên điện thoại này.</string>
     <string name="object_failed">Không tìm được vật thể trên điện thoại này. Hãy dùng cọ.</string>
     <plurals name="objects_selected">
         <item quantity="other">Đã chọn %d vật thể</item>
@@ -287,4 +291,22 @@
     <string name="leave_body">Các bản sao đã xóa dấu mà bạn chưa lưu sẽ bị xóa khỏi danh sách này. Ảnh gốc vẫn ở trong thư viện.</string>
     <string name="leave">Rời đi</string>
     <string name="leave_stay">Ở lại</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">Tải AI lấp nền?</string>
+    <string name="ai_fill_body">AI lấp nền vẽ lại những gì ở phía sau vùng đã xóa. Bạn cần tải %1$s một lần. Sau đó tính năng này hoạt động ngoại tuyến và ảnh vẫn ở trên điện thoại này.</string>
+    <string name="model_metered">Bạn đang dùng dữ liệu di động nên có thể bị tính phí.</string>
+    <string name="model_failed">Quá trình tải đã dừng. Hãy kiểm tra kết nối rồi thử lại. Quá trình sẽ tiếp tục từ chỗ đã dừng.</string>
+    <string name="model_no_space">Điện thoại không đủ dung lượng trống. Hãy giải phóng bớt rồi thử lại.</string>
+    <string name="model_downloading">Đang tải, %1$d%%</string>
+    <string name="model_stop">Dừng</string>
+    <string name="model_download">Tải %1$s</string>
+    <string name="model_retry">Thử lại</string>
+    <string name="quick_fill">Dùng lấp nhanh</string>
+    <string name="quick_fill_detail">Lấp nhanh loang màu xung quanh. Không cần tải nhưng làm mờ chi tiết.</string>
+    <string name="ai_models">Công cụ AI</string>
+    <string name="ai_fill">AI lấp nền</string>
+    <string name="model_not_downloaded">Chưa tải. Nhấn để tải, %1$s.</string>
+    <string name="model_delete">Xóa dữ liệu AI đã tải</string>
+    <string name="model_delete_detail">Giải phóng %1$s. Bạn có thể tải lại.</string>
 </resources>

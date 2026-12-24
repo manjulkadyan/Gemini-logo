@@ -97,9 +97,13 @@
     <string name="fill_brushed_area">칠한 영역 채우기</string>
     <string name="brush_video_off">브러시는 이미지에서만 쓸 수 있습니다.</string>
     <string name="object_hint">지울 개체를 탭하세요.</string>
-    <string name="object_hint_more">더 탭해서 추가하거나, 선택한 개체를 다시 탭해 제외하세요.</string>
+    <string name="object_hint_more">더 탭해 추가하거나, 선택한 개체를 다시 탭해 빼세요. 범위가 맞지 않으면 영역을 바꾸세요.</string>
     <string name="object_finding">개체 찾는 중…</string>
     <string name="object_not_found">뚜렷한 개체를 찾지 못했습니다. 가운데를 탭하거나 브러시를 쓰세요.</string>
+    <string name="object_next_area">영역 바꾸기</string>
+    <string name="object_selection">개체 선택</string>
+    <string name="objects_title">개체 선택을 받을까요?</string>
+    <string name="objects_body">개체 선택은 탭한 대상을 찾아 줍니다. 처음 한 번 %1$s를 다운로드해야 합니다. 그 뒤에는 오프라인으로 작동하며 사진은 이 휴대전화에만 남습니다.</string>
     <string name="object_failed">이 휴대전화에서 개체를 찾을 수 없습니다. 브러시를 쓰세요.</string>
     <plurals name="objects_selected">
         <item quantity="other">개체 %d개 선택됨</item>
@@ -287,4 +291,22 @@
     <string name="leave_body">저장하지 않은 정리된 사본은 이 목록에서 삭제됩니다. 원본은 갤러리에 그대로 있습니다.</string>
     <string name="leave">나가기</string>
     <string name="leave_stay">머무르기</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">AI 채우기를 받을까요?</string>
+    <string name="ai_fill_body">AI 채우기는 지운 부분 뒤의 모습을 다시 그립니다. 처음 한 번 %1$s를 다운로드해야 합니다. 그 뒤에는 오프라인으로 작동하며 사진은 이 휴대전화에만 남습니다.</string>
+    <string name="model_metered">모바일 데이터를 사용 중이므로 요금이 부과될 수 있습니다.</string>
+    <string name="model_failed">다운로드가 중단되었습니다. 연결을 확인하고 다시 시도하세요. 중단된 지점부터 이어집니다.</string>
+    <string name="model_no_space">저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.</string>
+    <string name="model_downloading">다운로드 중, %1$d%%</string>
+    <string name="model_stop">중지</string>
+    <string name="model_download">%1$s 다운로드</string>
+    <string name="model_retry">다시 시도</string>
+    <string name="quick_fill">빠른 채우기 사용</string>
+    <string name="quick_fill_detail">빠른 채우기는 주변 색을 퍼뜨립니다. 다운로드가 필요 없지만 세부가 흐려집니다.</string>
+    <string name="ai_models">AI 도구</string>
+    <string name="ai_fill">AI 채우기</string>
+    <string name="model_not_downloaded">다운로드되지 않음. 탭하여 받기, %1$s.</string>
+    <string name="model_delete">AI 다운로드 삭제</string>
+    <string name="model_delete_detail">%1$s를 확보합니다. 다시 다운로드할 수 있습니다.</string>
 </resources>

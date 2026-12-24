@@ -18,7 +18,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.manjulkadyan.unblend.core.Detection
-import com.manjulkadyan.unblend.core.ObjectSelector
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
@@ -51,9 +50,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
     private val eraser = WatermarkEraser()
     private val learner = StaticMarkLearner()
-    private val touchModel = TouchModel(app)
-    private val objectFinder = ObjectSelector(touchModel)
-    private val aiFill = AiFill(app)
+    val models = ModelStore(app)
+    private val aiFill = AiFill(app, models)
+    private val objectModels = ObjectModels(app, models)
     private val prefs = Prefs(app)
 
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
@@ -83,6 +82,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var snack by mutableStateOf<Snack?>(null); private set
     /** The "Leave without saving?" sheet is open. */
     var confirmLeave by mutableStateOf(false); private set
+    /** The sheet that offers an AI model download is open. */
+    var modelRequest by mutableStateOf<ModelRequest?>(null); private set
+    /** Space taken by downloaded AI models. */
+    var modelBytes by mutableStateOf(models.usedBytes()); private set
+    private var modelReady: () -> Unit = {}
+    private var modelQuick: (() -> Unit)? = null
+    private var modelJob: Job? = null
+    /** The person chose the quick fill, so the app does not ask again until it restarts. */
+    private var preferQuickFill = false
 
     var theme by mutableStateOf(prefs.theme); private set
     var format by mutableStateOf(prefs.format); private set
@@ -307,7 +315,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
         // Frees the model's memory once a tap that is still running has ended.
-        viewModelScope.launch(Dispatchers.Default) { heavy.withPermit { touchModel.close() } }
+        viewModelScope.launch(Dispatchers.Default) { heavy.withPermit { objectModels.close() } }
         // Waits for a running fill to stop, so not on the main thread.
         viewModelScope.launch(Dispatchers.Default) { aiFill.close() }
     }
@@ -502,8 +510,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Fills an area of the open image with the AI fill and adds the result as an undo step. Every
      * tool that selects something to erase ends here. [mask] gets the image width and height, runs
      * off the main thread, and returns one entry per pixel, true where the image should be filled.
+     * The first time, it offers to download the model, and fills after the person has chosen.
      */
     fun fillMask(tool: String, mask: (Int, Int) -> BooleanArray) {
+        if (preferQuickFill) return runFill(tool, mask)
+        withModel(AiModel.FILL, quick = { preferQuickFill = true; runFill(tool, mask) }) { runFill(tool, mask) }
+    }
+
+    private fun runFill(tool: String, mask: (Int, Int) -> BooleanArray) {
         val e = editor ?: return
         val base = e.current ?: return
         if (e.working) return
@@ -537,6 +551,72 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // AI model downloads
+
+    /**
+     * Runs [ready] when [model] is on the phone. When it is not, a sheet offers the download, and
+     * [ready] runs once it is done. [quick] is what to do without the model, or null when there is
+     * no other way. Nothing runs when the person closes the sheet.
+     */
+    fun withModel(model: AiModel, quick: (() -> Unit)? = null, ready: () -> Unit) {
+        if (models.files(model) != null) return ready()
+        modelReady = ready
+        modelQuick = quick
+        modelRequest = ModelRequest(model, metered = models.onMeteredNetwork(), hasQuick = quick != null)
+    }
+
+    fun downloadModel() {
+        val r = modelRequest ?: return
+        if (r.state == ModelRequest.State.DOWNLOADING) return
+        modelRequest = r.copy(state = ModelRequest.State.DOWNLOADING)
+        modelJob = viewModelScope.launch {
+            try {
+                models.download(r.model) { p ->
+                    viewModelScope.launch { modelRequest = modelRequest?.copy(progress = p) }
+                }
+                Telemetry.event(Ev.MODEL_DOWNLOAD, "model" to r.model.name.lowercase(), "result" to "done")
+                preferQuickFill = false
+                val ready = modelReady
+                closeModelRequest()
+                ready()
+            } catch (e: IOException) {
+                val full = e is ModelStore.NoSpaceException
+                Telemetry.event(Ev.MODEL_DOWNLOAD, "model" to r.model.name.lowercase(), "result" to if (full) "no_space" else "failed")
+                modelRequest = modelRequest?.copy(state = if (full) ModelRequest.State.NO_SPACE else ModelRequest.State.FAILED)
+            } finally {
+                modelBytes = models.usedBytes()
+            }
+        }
+    }
+
+    fun useQuickFill() {
+        val quick = modelQuick ?: return
+        dismissModelRequest()
+        quick()
+    }
+
+    /** Closes the sheet. A running download stops, and continues from there the next time. */
+    fun dismissModelRequest() {
+        modelJob?.cancel()
+        closeModelRequest()
+    }
+
+    private fun closeModelRequest() {
+        modelRequest = null
+        modelReady = {}
+        modelQuick = null
+    }
+
+    fun deleteModels() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                aiFill.close()
+                models.deleteAll()
+            }
+            modelBytes = models.usedBytes()
+        }
+    }
+
     // Objects
 
     private var tapJob: Job? = null
@@ -551,20 +631,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             editor = e.copy(objects = e.objects - hit)
             return
         }
+        withModel(AiModel.OBJECTS) { findObject(x, y) }
+    }
+
+    private fun findObject(x: Float, y: Float) {
+        val e = editor ?: return
+        val img = e.current?.image ?: return
+        if (e.working || e.tap != null || e.mode != EditMode.OBJECT || x >= img.width || y >= img.height) return
         editor = e.copy(tap = x to y)
         tapJob = viewModelScope.launch {
             val result = withContext(Dispatchers.Default) {
-                heavy.withPermit { runCatching { objectFinder.select(ImageIo.toRgb(img), x, y) } }
+                heavy.withPermit {
+                    runCatching {
+                        // The bitmap stands for the picture, so further taps on it are quick.
+                        objectModels.pick(img, ImageIo.toRgb(img), x, y).map { it.widened(img.width, img.height) }
+                    }
+                }
             }
             // The person may have moved on to another version, mode or file meanwhile.
             val cur = editor?.takeIf { it.id == e.id && it.current?.image === img && it.tap != null } ?: return@launch
-            val found = result.getOrNull()
+            result.exceptionOrNull()?.let { Telemetry.recordError(it) }
+            val found = result.getOrNull()?.takeIf { it.isNotEmpty() }?.let { PickedObject(it) }
             Telemetry.event(Ev.OBJECT_TAPPED, "found" to (found != null))
             editor = cur.copy(tap = null, objects = if (found != null) cur.objects + found else cur.objects)
             if (found == null) {
                 snack = Snack.Message(if (result.isFailure) R.string.object_failed else R.string.object_not_found)
             }
         }
+    }
+
+    /** Switches the object tapped last to its next possible area, such as the person instead of the shirt. */
+    fun nextArea() {
+        val e = editor ?: return
+        val last = e.objects.lastOrNull() ?: return
+        if (e.working || e.tap != null) return
+        editor = e.copy(objects = e.objects.dropLast(1) + last.next())
     }
 
     fun clearObjects() {
@@ -576,7 +677,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val e = editor ?: return
         if (e.objects.isEmpty() || e.tap != null) return
         Telemetry.event(Ev.OBJECTS_ERASED, "count" to e.objects.size)
-        fillMask("object") { w, h -> BooleanArray(w * h).also { mask -> e.objects.forEach { it.paintInto(mask, w) } } }
+        fillMask("object") { w, h ->
+            // The next tap is on a changed picture and starts over, so make room for the fill's model.
+            objectModels.close()
+            BooleanArray(w * h).also { mask -> e.objects.forEach { it.area.paintInto(mask, w) } }
+        }
     }
 
     /** Combines an earlier removal with a brush fill so counts and the changes view stay honest. */

@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Images are cleaned on the phone. The network is for ads, purchases, analytics and crash reports. -->
+    <!-- Images are cleaned on the phone. The network is for ads, purchases, analytics, crash reports
+         and the one-time download of AI models. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
