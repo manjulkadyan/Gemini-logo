@@ -343,4 +343,34 @@
     <string name="model_not_downloaded">डाउनलोड नहीं है। पाने के लिए टैप करें, %1$s।</string>
     <string name="model_delete">AI डाउनलोड हटाएं</string>
     <string name="model_delete_detail">%1$s जगह खाली होगी। आप इन्हें फिर डाउनलोड कर सकते हैं।</string>
+
+    <!-- Hidden photo data -->
+    <string name="hidden_data">छिपा डेटा</string>
+    <string name="see_hidden_data">देखें</string>
+    <string name="holds_location_camera">इस फ़ोटो में इसकी जगह और कैमरे की जानकारी है</string>
+    <string name="holds_location">इस फ़ोटो में इसकी जगह की जानकारी है</string>
+    <string name="holds_camera">इस फ़ोटो में कैमरे की जानकारी है</string>
+    <string name="holds_other">इस फ़ोटो में छिपा डेटा है</string>
+    <string name="hidden_data_intro">%1$s में ऐसा डेटा है जो तस्वीर में नहीं दिखता। असली फ़ाइल जिसे भी मिले, वह इसे पढ़ सकता है।</string>
+    <string name="hidden_data_none">जगह या कैमरे की कोई जानकारी नहीं मिली</string>
+    <string name="hidden_data_none_body">Unblend ने इस फ़ाइल में जगह, कैमरे की जानकारी, तारीख और लेखक खोजे, पर कुछ नहीं मिला।</string>
+    <string name="hidden_data_copy_note">Unblend से सेव या शेयर की गई कॉपी नई फ़ाइल होती है और उसमें यह डेटा नहीं होता। उसमें Content Credentials भी नहीं रहते। आपकी असली फ़ाइल वैसी ही रहती है और उसमें यह डेटा बना रहता है।</string>
+    <string name="save_without_data">इस डेटा के बिना सेव करें</string>
+    <string name="data_location">जगह</string>
+    <string name="data_taken">कब ली गई</string>
+    <string name="data_camera">कैमरा</string>
+    <string name="data_lens">लेंस</string>
+    <string name="data_settings">कैमरा सेटिंग</string>
+    <string name="data_serial">कैमरे का सीरियल नंबर</string>
+    <string name="data_author">लेखक</string>
+    <string name="data_software">सॉफ़्टवेयर</string>
+    <string name="data_description">विवरण</string>
+    <string name="location_hidden">इस फ़ोटो में जगह की जानकारी है, पर Android ने उसे Unblend से छिपा दिया।</string>
+    <string name="location_pick_again">जगह देखने के लिए इसे फिर से चुनें</string>
+    <string name="location_other_photo">यह अलग फ़ोटो है। जगह देखने के लिए वही फ़ोटो चुनें।</string>
+    <string name="location_not_shared">जगह की जानकारी शेयर नहीं हुई। पिकर में जगह की जानकारी चालू करें और फ़ोटो फिर से चुनें।</string>
+    <string name="left_out_location_camera">सेव की गई कॉपी में जगह और कैमरे की जानकारी नहीं होगी</string>
+    <string name="left_out_location">सेव की गई कॉपी में जगह की जानकारी नहीं होगी</string>
+    <string name="left_out_camera">सेव की गई कॉपी में कैमरे की जानकारी नहीं होगी</string>
+    <string name="left_out_other">सेव की गई कॉपी में छिपा डेटा नहीं होगा</string>
 </resources>

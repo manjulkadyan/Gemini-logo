@@ -6,6 +6,7 @@ import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.ObjectSelection
 import com.manjulkadyan.unblend.core.OverlayMark
+import com.manjulkadyan.unblend.core.PhotoData
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.VideoFix
@@ -63,6 +64,8 @@ data class Item(
     val savedUri: Uri? = null,
     /** Hints about how this copy was made, for the re-compression warning. */
     val source: SourceInfo = SourceInfo(),
+    /** Location and camera data inside the original file. Always empty for videos. */
+    val photo: PhotoData = PhotoData(),
     /** True when removal would have looked worse, so the original was kept. */
     val keptOriginal: Boolean = false,
 ) {
@@ -94,6 +97,7 @@ sealed interface Screen {
     data object Home : Screen
     data object Queue : Screen
     data class Editor(val id: Long) : Screen
+    data class PhotoData(val id: Long) : Screen
     data object Progress : Screen
     data object Results : Screen
     data object Settings : Screen
@@ -178,7 +182,11 @@ data class BatchState(
 )
 
 /** What happens to a cleaned file when it leaves the app. */
-enum class Export { SAVE, SHARE, COPY }
+enum class Export {
+    SAVE, SHARE, COPY,
+    /** Saves the original picture as a new file, without its hidden data. */
+    SAVE_WITHOUT_DATA,
+}
 
 /**
  * Ready-to-post shapes, width to height. A centre crop is taken when saving. [PHONE]

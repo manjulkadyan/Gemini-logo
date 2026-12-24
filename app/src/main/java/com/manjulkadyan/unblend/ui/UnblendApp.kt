@@ -116,6 +116,7 @@ fun UnblendApp(vm: MainViewModel) {
             Screen.Home -> HomeScreen(vm, pick)
             Screen.Queue -> QueueScreen(vm, pick)
             is Screen.Editor -> EditorScreen(vm, s.id)
+            is Screen.PhotoData -> PhotoDataScreen(vm, s.id)
             Screen.Progress -> ProgressScreen(vm)
             Screen.Results -> ResultsScreen(vm)
             Screen.Settings -> SettingsScreen(vm)
