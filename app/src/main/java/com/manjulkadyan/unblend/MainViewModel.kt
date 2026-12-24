@@ -106,8 +106,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val recentStore = RecentStore(app)
 
-    /** Cleaned results already saved, shared or copied: each counts once against the free saves. */
-    private val exported: MutableSet<Cleaned> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
+    /**
+     * Cached files of results already saved, shared or copied: each counts once against the free
+     * saves. Files and not [Cleaned] objects, since looking at another frame of a video makes a new one.
+     */
+    private val exported = HashSet<File>()
 
     private var batchJob: Job? = null
     private var editorJob: Job? = null
@@ -152,7 +155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Goes from the file list to Home. Asks first when cleaned copies would be lost. */
     fun leaveQueue() {
-        val unsaved = items.any { val c = it.cleaned; c != null && c !in exported }
+        val unsaved = items.any { val c = it.cleaned; c != null && c.file !in exported }
         if (unsaved || batch?.running == true) confirmLeave = true else closeQueue()
     }
 
@@ -758,11 +761,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** True when exporting [c] needs one of today's free saves. */
-    private fun costsASave(c: Cleaned): Boolean = !pro && c !in exported
+    private fun costsASave(c: Cleaned): Boolean = !pro && c.file !in exported
 
     /** Counts [c] against the free saves the first time it leaves the app. */
     private fun spend(c: Cleaned) {
-        if (exported.add(c)) {
+        if (exported.add(c.file)) {
             prefs.countSave()
             prefs.totalExports = prefs.totalExports + 1
             refreshQuota()
