@@ -69,6 +69,7 @@
     <string name="place_bottom_right">오른쪽 아래</string>
     <string name="mode_auto">자동</string>
     <string name="mode_brush">브러시</string>
+    <string name="mode_object">개체</string>
     <string name="mark_found_at">AI 마크 발견, %1$s</string>
     <string name="no_mark_found">알려진 AI 마크 없음</string>
     <string name="match_original">원래 위치에서 %1$d × %1$d px 크기의 Gemini 템플릿과 일치합니다. 블렌딩을 되돌려 이 픽셀을 정확히 복원할 수 있습니다.</string>
@@ -95,6 +96,17 @@
     <string name="clear">지우기</string>
     <string name="fill_brushed_area">칠한 영역 채우기</string>
     <string name="brush_video_off">브러시는 이미지에서만 쓸 수 있습니다.</string>
+    <string name="object_hint">지울 개체를 탭하세요.</string>
+    <string name="object_hint_more">더 탭해서 추가하거나, 선택한 개체를 다시 탭해 제외하세요.</string>
+    <string name="object_finding">개체 찾는 중…</string>
+    <string name="object_not_found">뚜렷한 개체를 찾지 못했습니다. 가운데를 탭하거나 브러시를 쓰세요.</string>
+    <string name="object_failed">이 휴대전화에서 개체를 찾을 수 없습니다. 브러시를 쓰세요.</string>
+    <plurals name="objects_selected">
+        <item quantity="other">개체 %d개 선택됨</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="other">개체 지우기</item>
+    </plurals>
     <string name="working">처리 중</string>
     <string name="removing_video">지우는 중, %d%%</string>
     <string name="before">전</string>

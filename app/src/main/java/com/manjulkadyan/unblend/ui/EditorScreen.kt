@@ -108,6 +108,7 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
                 when {
                     compare -> ComparePanel(vm, item, e)
                     e.mode == EditMode.BRUSH -> BrushPanel(vm, e)
+                    e.mode == EditMode.OBJECT -> ObjectPanel(vm, e)
                     else -> AutoPanel(vm, item, e)
                 }
             }
@@ -115,7 +116,7 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
     }
 }
 
-// Canvas: whole image, mark overlay, brush ------------------------------------
+// Canvas: whole image, mark overlay, brush, tapped objects ------------------------------------
 
 @Composable
 private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
@@ -127,6 +128,9 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
     val overlay = remember(d, markArgb) { d?.let { markOverlay(it, markArgb) } }
     val live = remember { mutableStateListOf<Offset>() }
     val brushing = e.mode == EditMode.BRUSH
+    val picking = e.mode == EditMode.OBJECT
+    val filmArgb = c.markFilm.toArgb()
+    val picked = remember(e.objects, filmArgb) { e.objects.map { it to maskOverlay(it.mask, it.region.width, it.region.height, filmArgb) } }
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas)) {
         val pad = with(density) { Space.l.toPx() }
@@ -161,13 +165,17 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                 .pointerInput(brushing, scale, left, top) {
                     if (!brushing) return@pointerInput
                     detectTapGestures { vm.addStroke(listOf(toImage(it))) }
+                }
+                .pointerInput(picking, scale, left, top) {
+                    if (!picking) return@pointerInput
+                    detectTapGestures { p -> toImage(p).let { vm.tapObject(it.first, it.second) } }
                 },
         ) {
             drawImage(
                 image, dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
                 dstSize = IntSize(dstW.roundToInt(), dstH.roundToInt()), filterQuality = FilterQuality.Medium,
             )
-            if (!brushing && d != null && overlay != null && e.showMark && e.current?.cleaned == null) {
+            if (!brushing && !picking && d != null && overlay != null && e.showMark && e.current?.cleaned == null) {
                 val x = left + d.x * scale
                 val y = top + d.y * scale
                 val sw = d.width * scale
@@ -190,18 +198,33 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                 }
                 drawStroke(live.toList(), width, c.markFilm)
             }
+            if (picking) {
+                picked.forEach { (o, film) ->
+                    drawImage(
+                        film, dstOffset = IntOffset((left + o.region.x * scale).roundToInt(), (top + o.region.y * scale).roundToInt()),
+                        dstSize = IntSize(max(1, (o.region.width * scale).roundToInt()), max(1, (o.region.height * scale).roundToInt())),
+                    )
+                }
+                e.tap?.let { drawCircle(c.mark, 14.dp.toPx(), Offset(left + it.first * scale, top + it.second * scale), style = Stroke(2.dp.toPx())) }
+            }
         }
         val chip: Pair<String, Int>? = when {
-            brushing -> null
+            brushing || picking -> null
             d != null -> stringResource(R.string.mark_found_at, placeLabel(placeOf(d.region, bmp.width, bmp.height))) to R.drawable.ic_find
             else -> stringResource(R.string.no_mark_found) to R.drawable.ic_not_found
         }
         if (chip != null) {
             CanvasChip(chip.first, Modifier.align(Alignment.TopStart).padding(Space.m), icon = chip.second)
-        } else if (e.strokes.isNotEmpty()) {
+        } else if (brushing && e.strokes.isNotEmpty()) {
             CanvasChip(
                 pluralStringResource(R.plurals.brush_strokes, e.strokes.size, e.strokes.size, count(e.brushedPixels)),
                 Modifier.align(Alignment.TopStart).padding(Space.m), icon = R.drawable.ic_brush,
+            )
+        } else if (picking && (e.tap != null || e.objects.isNotEmpty())) {
+            CanvasChip(
+                if (e.tap != null) stringResource(R.string.object_finding)
+                else pluralStringResource(R.plurals.objects_selected, e.objects.size, e.objects.size),
+                Modifier.align(Alignment.TopStart).padding(Space.m), icon = R.drawable.ic_object,
             )
         }
     }
@@ -405,8 +428,12 @@ private fun DrawScope.drawLoupe(
 /** Blue film over the pixels that were filled by estimate, region-sized. */
 private fun filledOverlay(cleaned: Cleaned, filmArgb: Int): ImageBitmap? {
     if (cleaned.filled == 0 || cleaned.region.width == 0) return null
-    val px = IntArray(cleaned.region.width * cleaned.region.height) { if (cleaned.filledMask.getOrElse(it) { false }) filmArgb else 0 }
-    return Bitmap.createBitmap(px, cleaned.region.width, cleaned.region.height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    return maskOverlay(cleaned.filledMask, cleaned.region.width, cleaned.region.height, filmArgb)
+}
+
+private fun maskOverlay(mask: BooleanArray, width: Int, height: Int, filmArgb: Int): ImageBitmap {
+    val px = IntArray(width * height) { if (mask.getOrElse(it) { false }) filmArgb else 0 }
+    return Bitmap.createBitmap(px, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 // Panels ---------------------------------------------------------------------
@@ -414,10 +441,10 @@ private fun filledOverlay(cleaned: Cleaned, filmArgb: Int): ImageBitmap? {
 @Composable
 private fun ModeSwitch(vm: MainViewModel, item: Item, e: EditorState) {
     Segmented(
-        options = listOf(stringResource(R.string.mode_auto), stringResource(R.string.mode_brush)),
-        selected = if (e.mode == EditMode.AUTO) 0 else 1,
-        onSelect = { vm.setMode(if (it == 0) EditMode.AUTO else EditMode.BRUSH) },
-        enabled = listOf(!e.working, !e.working && item.kind == Kind.IMAGE),
+        options = listOf(stringResource(R.string.mode_auto), stringResource(R.string.mode_brush), stringResource(R.string.mode_object)),
+        selected = e.mode.ordinal,
+        onSelect = { vm.setMode(EditMode.entries[it]) },
+        enabled = EditMode.entries.map { !e.working && (it == EditMode.AUTO || item.kind == Kind.IMAGE) },
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(Space.m))
@@ -508,6 +535,31 @@ private fun BrushPanel(vm: MainViewModel, e: EditorState) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         SecondaryButton(stringResource(R.string.clear), vm::clearStrokes, Modifier.weight(1f), enabled = e.strokes.isNotEmpty() && !e.working)
         PrimaryButton(stringResource(R.string.fill_brushed_area), vm::fillBrushed, Modifier.weight(1.4f), enabled = e.strokes.isNotEmpty() && !e.working)
+    }
+}
+
+@Composable
+private fun ObjectPanel(vm: MainViewModel, e: EditorState) {
+    val item = vm.item(e.id) ?: return
+    ModeSwitch(vm, item, e)
+    val ready = e.objects.isNotEmpty() && e.tap == null && !e.working
+    Text(
+        stringResource(
+            when {
+                e.working -> R.string.working
+                e.objects.isEmpty() -> R.string.object_hint
+                else -> R.string.object_hint_more
+            },
+        ),
+        style = Ub.type.bodySm, color = Ub.colors.inkMuted,
+    )
+    Spacer(Modifier.height(Space.m))
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        SecondaryButton(stringResource(R.string.clear), vm::clearObjects, Modifier.weight(1f), enabled = ready)
+        PrimaryButton(
+            pluralStringResource(R.plurals.erase_objects, max(1, e.objects.size)), vm::eraseObjects,
+            Modifier.weight(1.4f), enabled = ready,
+        )
     }
 }
 

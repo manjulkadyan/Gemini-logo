@@ -68,6 +68,9 @@ android {
         buildConfig = true
     }
 
+    // Lets the app map the model straight from the APK.
+    androidResources { noCompress += "tflite" }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
@@ -102,6 +105,9 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")
+
+    // Runs the tap to erase model on the phone.
+    implementation("com.google.ai.edge.litert:litert:1.4.2")
 
     // Firebase: usage events, remote flags and crash reports. No image ever leaves the phone.
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))

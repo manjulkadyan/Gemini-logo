@@ -84,6 +84,7 @@
     <!-- Editor -->
     <string name="mode_auto">Auto</string>
     <string name="mode_brush">Brush</string>
+    <string name="mode_object">Object</string>
     <string name="mark_found_at">AI mark found, %1$s</string>
     <string name="no_mark_found">No known AI mark found</string>
     <string name="match_original">Matched the Gemini template at %1$d × %1$d px, in its original place. Unblend can reverse the blend and restore these pixels exactly.</string>
@@ -111,6 +112,19 @@
     <string name="clear">Clear</string>
     <string name="fill_brushed_area">Fill brushed area</string>
     <string name="brush_video_off">Brushing works on images only.</string>
+    <string name="object_hint">Tap an object to select it.</string>
+    <string name="object_hint_more">Tap more objects to add them, or tap a selected one to leave it out.</string>
+    <string name="object_finding">Finding the object…</string>
+    <string name="object_not_found">No clear object there. Tap its middle, or use the brush.</string>
+    <string name="object_failed">Could not look for objects on this phone. Use the brush instead.</string>
+    <plurals name="objects_selected">
+        <item quantity="one">%d object selected</item>
+        <item quantity="other">%d objects selected</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="one">Erase object</item>
+        <item quantity="other">Erase objects</item>
+    </plurals>
     <string name="working">Working</string>
     <string name="removing_video">Removing, %d%%</string>
 

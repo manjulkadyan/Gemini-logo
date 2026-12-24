@@ -73,6 +73,7 @@
     <string name="place_bottom_right">नीचे दाएं</string>
     <string name="mode_auto">ऑटो</string>
     <string name="mode_brush">ब्रश</string>
+    <string name="mode_object">चीज़</string>
     <string name="mark_found_at">AI निशान मिला, %1$s</string>
     <string name="no_mark_found">कोई जाना-पहचाना AI निशान नहीं मिला</string>
     <string name="match_original">Gemini टेम्पलेट %1$d × %1$d px पर, अपनी असली जगह पर मिला। Unblend ब्लेंड को उलटकर इन पिक्सल को बिल्कुल सही वापस ला सकता है।</string>
@@ -100,6 +101,19 @@
     <string name="clear">साफ़ करें</string>
     <string name="fill_brushed_area">ब्रश किया हिस्सा भरें</string>
     <string name="brush_video_off">ब्रश सिर्फ़ इमेज पर काम करता है।</string>
+    <string name="object_hint">किसी चीज़ को चुनने के लिए उस पर टैप करें।</string>
+    <string name="object_hint_more">और चीज़ें जोड़ने के लिए टैप करें, या चुनी हुई चीज़ को हटाने के लिए उस पर फिर टैप करें।</string>
+    <string name="object_finding">चीज़ ढूंढी जा रही है…</string>
+    <string name="object_not_found">वहां कोई साफ़ चीज़ नहीं मिली। उसके बीच में टैप करें, या ब्रश इस्तेमाल करें।</string>
+    <string name="object_failed">इस फ़ोन पर चीज़ें नहीं ढूंढी जा सकीं। ब्रश इस्तेमाल करें।</string>
+    <plurals name="objects_selected">
+        <item quantity="one">%d चीज़ चुनी गई</item>
+        <item quantity="other">%d चीज़ें चुनी गईं</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="one">चीज़ मिटाएं</item>
+        <item quantity="other">चीज़ें मिटाएं</item>
+    </plurals>
     <string name="working">काम हो रहा है</string>
     <string name="removing_video">हटाया जा रहा है, %d%%</string>
     <string name="before">पहले</string>

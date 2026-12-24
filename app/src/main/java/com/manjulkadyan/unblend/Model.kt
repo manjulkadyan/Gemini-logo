@@ -3,6 +3,7 @@ package com.manjulkadyan.unblend
 import android.graphics.Bitmap
 import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.ObjectSelection
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
@@ -94,7 +95,7 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
-enum class EditMode { AUTO, BRUSH }
+enum class EditMode { AUTO, BRUSH, OBJECT }
 enum class EditView { EDIT, COMPARE, CHANGES }
 
 /** One step in the editor's undo history. Index 0 is always the original. */
@@ -110,6 +111,10 @@ data class EditorState(
     val strokes: List<List<Pair<Float, Float>>> = emptyList(),
     val brushPx: Float = 32f,
     val brushedPixels: Int = 0,
+    /** Objects picked by tapping, in the order they were tapped. */
+    val objects: List<ObjectSelection> = emptyList(),
+    /** Where the tap being looked at landed, in image pixels. */
+    val tap: Pair<Float, Float>? = null,
     val showMark: Boolean = true,
     val working: Boolean = false,
     val progress: Float? = null,

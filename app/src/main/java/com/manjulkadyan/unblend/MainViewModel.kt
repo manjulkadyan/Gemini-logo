@@ -18,6 +18,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.ObjectSelector
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
@@ -49,6 +50,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
     private val eraser = WatermarkEraser()
     private val learner = StaticMarkLearner()
+    private val touchModel = TouchModel(app)
+    private val objectFinder = ObjectSelector(touchModel)
     private val prefs = Prefs(app)
 
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
@@ -298,18 +301,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun closeEditor() {
         editorJob?.cancel()
+        tapJob?.cancel()
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
+        // Frees the model's memory once a tap that is still running has ended.
+        viewModelScope.launch(Dispatchers.Default) { heavy.withPermit { touchModel.close() } }
     }
 
     fun setMode(mode: EditMode) {
         val e = editor ?: return
-        if (mode == EditMode.BRUSH && item(e.id)?.kind == Kind.VIDEO) {
+        if (mode != EditMode.AUTO && item(e.id)?.kind == Kind.VIDEO) {
             snack = Snack.Message(R.string.brush_video_off)
             return
         }
         val cleaned = e.current?.cleaned != null
-        editor = e.copy(mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
+        tapJob?.cancel()
+        editor = e.copy(tap = null, mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
     }
 
     fun toggleMarkOverlay() {
@@ -360,6 +367,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editor = e.copy(
             index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
             mode = if (v.cleaned != null) EditMode.AUTO else e.mode, strokes = emptyList(), brushedPixels = 0,
+            objects = emptyList(), tap = null,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -422,7 +430,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         while (list.size > cap) list = listOf(list[0]) + list.drop(2)
         editor = e.copy(
             versions = list, index = list.size - 1, view = EditView.COMPARE, working = false, progress = null,
-            strokes = emptyList(), brushedPixels = 0,
+            strokes = emptyList(), brushedPixels = 0, objects = emptyList(), tap = null,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -481,20 +489,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun fillBrushed() {
         val e = editor ?: return
-        val base = e.current ?: return
+        val img = e.current?.image ?: return
         if (e.strokes.isEmpty()) return
         Telemetry.event(Ev.BRUSH_USED, "strokes" to e.strokes.size)
+        fillArea(e) { BrushMask.rasterize(e.strokes, e.brushPx / 2f, img.width, img.height) }
+    }
+
+    // Objects
+
+    private var tapJob: Job? = null
+
+    /** Adds the object under the tap to the selection. A tap on a selected object takes it out again. */
+    fun tapObject(x: Float, y: Float) {
+        val e = editor ?: return
+        val img = e.current?.image ?: return
+        if (e.working || e.tap != null || x < 0 || y < 0 || x >= img.width || y >= img.height) return
+        val hit = e.objects.lastOrNull { it.contains(x.toInt(), y.toInt()) }
+        if (hit != null) {
+            editor = e.copy(objects = e.objects - hit)
+            return
+        }
+        editor = e.copy(tap = x to y)
+        tapJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                heavy.withPermit { runCatching { objectFinder.select(ImageIo.toRgb(img), x, y) } }
+            }
+            // The person may have moved on to another version, mode or file meanwhile.
+            val cur = editor?.takeIf { it.id == e.id && it.current?.image === img && it.tap != null } ?: return@launch
+            val found = result.getOrNull()
+            Telemetry.event(Ev.OBJECT_TAPPED, "found" to (found != null))
+            editor = cur.copy(tap = null, objects = if (found != null) cur.objects + found else cur.objects)
+            if (found == null) {
+                snack = Snack.Message(if (result.isFailure) R.string.object_failed else R.string.object_not_found)
+            }
+        }
+    }
+
+    fun clearObjects() {
+        tapJob?.cancel()
+        editor = editor?.copy(objects = emptyList(), tap = null)
+    }
+
+    fun eraseObjects() {
+        val e = editor ?: return
+        val img = e.current?.image ?: return
+        if (e.objects.isEmpty() || e.tap != null) return
+        Telemetry.event(Ev.OBJECTS_ERASED, "count" to e.objects.size)
+        fillArea(e) {
+            BooleanArray(img.width * img.height).also { mask -> e.objects.forEach { it.paintInto(mask, img.width) } }
+        }
+    }
+
+    /** Fills the pixels [maskOf] marks and adds the result to the history. */
+    private fun fillArea(e: EditorState, maskOf: () -> BooleanArray) {
+        val base = e.current ?: return
+        if (e.working) return
         editor = e.copy(working = true)
         editorJob = viewModelScope.launch {
             val v = withContext(Dispatchers.Default) {
                 heavy.withPermit {
                     runCatching {
-                        val mask = BrushMask.rasterize(e.strokes, e.brushPx / 2f, base.image.width, base.image.height)
-                        val removal = eraser.eraseMask(ImageIo.toRgb(base.image), mask)
+                        val removal = eraser.eraseMask(ImageIo.toRgb(base.image), maskOf())
                         val bmp = ImageIo.toBitmap(removal.image)
                         val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
-                        val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
-                        Version(bmp, merge(base.cleaned, brushed, base.image.width))
+                        val filled = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
+                        Version(bmp, merge(base.cleaned, filled, base.image.width))
                     }.getOrNull()
                 }
             }

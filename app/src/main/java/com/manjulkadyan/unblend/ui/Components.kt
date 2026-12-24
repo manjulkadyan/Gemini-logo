@@ -198,7 +198,7 @@ fun StatusLine(
     }
 }
 
-/** Two-option segmented control (Auto | Brush). */
+/** Segmented control (Auto | Brush | Object). */
 @Composable
 fun Segmented(
     options: List<String>,
