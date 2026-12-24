@@ -53,8 +53,8 @@ class ModelFillerTest {
         val image = flat(w, h, 128)
         val mask = box(w, h, 90, 90, 20, 20)
         for (i in mask.indices) if (mask[i]) image.pixels[i] = RgbImage.argb(255, 255, 255, 255)
-        // Everything comes back 0.1 (about 13 levels) too bright. The true value is 128.
-        ModelFiller(FakeModel(hole = 128 / 127.5f - 1f, shift = 0.1f)).fill(image, mask)
+        // Everything comes back 0.05 (about 6 levels) too bright. The true value is 128.
+        ModelFiller(FakeModel(hole = 128 / 127.5f - 1f, shift = 0.05f)).fill(image, mask)
         for (i in mask.indices) assertTrue(abs(red(image.pixels[i]) - 128) <= 1, "pixel is ${red(image.pixels[i])}")
     }
 

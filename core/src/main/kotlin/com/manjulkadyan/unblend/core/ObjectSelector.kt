@@ -191,7 +191,7 @@ class ObjectSelector(private val model: TapModel) {
         private const val ZOOM_MARGIN = 2f
         private const val ZOOM_WORTH = 0.8f
         private const val MIN_ZOOM_SIDE = 64
-        private const val GROW = 1.5f
-        private const val MIN_GROW = 2
+        private const val GROW = 4f
+        private const val MIN_GROW = 4
     }
 }

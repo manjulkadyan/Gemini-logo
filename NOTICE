@@ -36,5 +36,19 @@ SIL Open Font License, Version 1.1. The full licence text is in licenses/IBM-Ple
 Unblend bundles the MagicTouch interactive segmentation model (app/src/main/assets/magic_touch.tflite,
 unchanged) from Google MediaPipe:
 https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite
-It runs on LiteRT. Both are licensed under the Apache License, Version 2.0:
+It is licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+
+---
+
+The AI fill uses the MI-GAN model (app/src/main/assets/migan_512_fp16.tflite) by Picsart AI Research,
+in the LiteRT conversion from https://huggingface.co/litert-community/MI-GAN-512-Places2-LiteRT.
+Source: https://github.com/Picsart-AI-Research/MI-GAN. Code and weights are under the MIT License above,
+with this copyright notice:
+
+Copyright (c) 2024 Picsart AI Research (PAIR)
+
+---
+
+The AI fill runs on LiteRT, Copyright Google LLC, licensed under the Apache License, Version 2.0:
 https://www.apache.org/licenses/LICENSE-2.0

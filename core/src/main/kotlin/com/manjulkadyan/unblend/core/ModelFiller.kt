@@ -120,19 +120,50 @@ class ModelFiller(
     }
 
     /**
-     * The network redraws the known pixels slightly off in colour, and the hole with them. The
-     * error is known everywhere outside the hole, so it is spread smoothly into the hole and
-     * taken off. Without this the filled patch has a visible edge on skies and walls.
+     * The network can paint the hole slightly off in colour, which shows as an edge on skies and
+     * walls. The step across the edge of the hole is measured on softened copies of both sides,
+     * spread smoothly over the hole and taken off. What the network draws outside the hole has
+     * other colours and is of no use, so the known pixels are put back here.
      */
     private fun matchSeam(planes: Array<FloatArray>, rgb: Array<FloatArray>, keep: FloatArray, n: Int) {
         val hole = BooleanArray(n * n) { keep[it] == 0f }
-        val error = Array(3) { c ->
-            FloatArray(n * n) { i -> if (hole[i]) 0f else (rgb[c][i] - planes[c][i]).coerceIn(-MAX_SHIFT, MAX_SHIFT) }
+        val inside = FloatArray(n * n) { 1f - keep[it] }
+        val nearKnown = blur(keep, n)
+        val nearHole = blur(inside, n)
+        // The step is known in the hole cells that touch known ones, and has to be spread to the rest.
+        val open = BooleanArray(n * n) { i ->
+            val x = i % n; val y = i / n
+            !(hole[i] && (x > 0 && !hole[i - 1] || x < n - 1 && !hole[i + 1] || y > 0 && !hole[i - n] || y < n - 1 && !hole[i + n]))
         }
-        Inpainter.diffuse(error, hole, n, n)
+        val step = Array(3) { c ->
+            val known = blur(FloatArray(n * n) { rgb[c][it] * keep[it] }, n)
+            val drawn = blur(FloatArray(n * n) { planes[c][it] * inside[it] }, n)
+            FloatArray(n * n) { i ->
+                if (open[i]) 0f
+                else (known[i] / nearKnown[i] - drawn[i] / nearHole[i]).coerceIn(-MAX_SHIFT, MAX_SHIFT)
+            }
+        }
+        Inpainter.diffuse(step, open, n, n)
         for (c in 0 until 3) for (i in 0 until n * n) {
-            planes[c][i] = if (hole[i]) planes[c][i] + error[c][i] else rgb[c][i]
+            planes[c][i] = if (hole[i]) planes[c][i] + step[c][i] else rgb[c][i]
         }
+    }
+
+    /** Sums over a square of [SOFTEN] cells to each side. */
+    private fun blur(src: FloatArray, n: Int): FloatArray {
+        val rows = FloatArray(n * n)
+        val out = FloatArray(n * n)
+        for (y in 0 until n) for (x in 0 until n) {
+            var sum = 0f
+            for (k in max(0, x - SOFTEN)..min(n - 1, x + SOFTEN)) sum += src[y * n + k]
+            rows[y * n + x] = sum
+        }
+        for (y in 0 until n) for (x in 0 until n) {
+            var sum = 0f
+            for (k in max(0, y - SOFTEN)..min(n - 1, y + SOFTEN)) sum += rows[k * n + x]
+            out[y * n + x] = sum
+        }
+        return out
     }
 
     private fun level(plane: FloatArray, fx: Float, fy: Float, n: Int): Int {
@@ -198,8 +229,11 @@ class ModelFiller(
         /** Above this many windows a wider, coarser window is used, to bound the time. */
         const val MAX_WINDOWS = 12
 
-        /** Largest colour correction at the seam, in model units (about 20 levels of 255). */
-        const val MAX_SHIFT = 0.16f
+        /** Largest colour correction at the seam, in model units (about 10 levels of 255). */
+        const val MAX_SHIFT = 0.08f
+
+        /** Cells to each side that are averaged to measure the colour step at the seam. */
+        const val SOFTEN = 4
 
         /** Reflects a coordinate that falls outside the image back into it. */
         fun mirror(v: Int, length: Int): Int {
