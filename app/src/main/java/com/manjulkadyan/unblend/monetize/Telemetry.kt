@@ -129,6 +129,7 @@ object Ev {
     const val BRUSH_USED = "brush_used"
     const val OBJECT_TAPPED = "object_tapped"
     const val OBJECTS_ERASED = "objects_erased"
+    const val AREA_FILLED = "area_filled"
     const val COMPARE_OPENED = "compare_opened"
     const val SHOW_CHANGES_OPENED = "show_changes_opened"
     const val UNDO = "undo"

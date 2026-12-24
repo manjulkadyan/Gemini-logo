@@ -1,50 +1,51 @@
 package com.manjulkadyan.unblend
 
 import android.content.Context
-import com.manjulkadyan.unblend.core.ObjectSelector
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.CompiledModel
+import com.google.ai.edge.litert.TensorBuffer
 import com.manjulkadyan.unblend.core.TapModel
-import java.io.FileInputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.MappedByteBuffer
-import java.nio.channels.FileChannel
-import org.tensorflow.lite.Interpreter
+import java.io.Closeable
 
 /**
- * Google's MagicTouch model, shipped in the app and run on the phone. It loads on the first
- * tap and stays loaded until [close]. Calls must not overlap.
+ * Google's MagicTouch model, bundled in the app and run on the phone with LiteRT. It loads on
+ * the first tap and stays loaded until [close]. It is small enough to run on the processor.
  */
-class TouchModel(private val context: Context) : TapModel, AutoCloseable {
-    private var interpreter: Interpreter? = null
-    private val pixels = ObjectSelector.SIDE * ObjectSelector.SIDE
+class TouchModel(private val context: Context) : TapModel, Closeable {
+    private var net: Net? = null
 
-    override fun run(input: FloatArray): FloatArray {
-        val net = interpreter ?: load().also { interpreter = it }
-        val from = floats(input.size)
-        from.asFloatBuffer().put(input)
-        val to = floats(pixels)
-        net.run(from, to)
-        to.rewind()
-        return FloatArray(pixels).also { to.asFloatBuffer().get(it) }
-    }
+    @Synchronized
+    override fun run(input: FloatArray): FloatArray = (net ?: Net(context).also { net = it }).run(input)
 
+    @Synchronized
     override fun close() {
-        interpreter?.close()
-        interpreter = null
+        runCatching { net?.close() }
+        net = null
     }
 
-    private fun load(): Interpreter {
-        val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
-        return Interpreter(mapAsset(), Interpreter.Options().setNumThreads(threads))
-    }
+    private class Net(context: Context) : Closeable {
+        private val compiled = CompiledModel.create(
+            context.assets, ASSET,
+            CompiledModel.Options(Accelerator.CPU).apply {
+                cpuOptions = CompiledModel.CpuOptions(Runtime.getRuntime().availableProcessors().coerceIn(1, 4), null, null)
+            },
+        )
+        private val inputs: List<TensorBuffer> = compiled.createInputBuffers()
+        private val outputs: List<TensorBuffer> = compiled.createOutputBuffers()
 
-    private fun mapAsset(): MappedByteBuffer = context.assets.openFd(MODEL).use { fd ->
-        FileInputStream(fd.fileDescriptor).use { it.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
-    }
+        fun run(input: FloatArray): FloatArray {
+            inputs[0].writeFloat(input)
+            compiled.run(inputs, outputs)
+            return outputs[0].readFloat()
+        }
 
-    private fun floats(n: Int): ByteBuffer = ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder())
+        override fun close() {
+            (inputs + outputs).forEach { it.close() }
+            compiled.close()
+        }
+    }
 
     private companion object {
-        const val MODEL = "models/magic_touch.tflite"
+        const val ASSET = "magic_touch.tflite"
     }
 }

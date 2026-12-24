@@ -12,6 +12,8 @@ An Android app that takes the visible AI mark off images and videos, fully offli
 - **Video.** Finds the static mark across frames of a Gemini/Veo clip and reverses the blend on every
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
 - **Brush.** Paint over anything the auto pass missed and it is filled from the surroundings.
+- **Tap to erase.** Tap an object in a photo to select it, tap more to add them, and erase them together.
+  The selection model (Google's MagicTouch, 6 MB) is in the app and runs on the phone.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
@@ -132,6 +134,8 @@ logcat with the tag `UnblendTelemetry`.
 | `batch_completed` | counts | A batch removal ended |
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
 | `brush_used` | `strokes` | The brushed area was filled |
+| `object_tapped` | `found` | A tap looked for an object in a photo |
+| `objects_erased` | `count` | The tapped objects were filled |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |
 | `paywall_shown` | `source` | Pro plans showed, in the Pro sheet or in the free-saves sheet |

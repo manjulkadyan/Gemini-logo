@@ -8,10 +8,9 @@ import kotlin.math.min
  * (a membrane fill on an image pyramid). Fast enough for brush strokes on a phone
  * and fully offline. Best on small areas such as logos, text and specks.
  */
-object Inpainter {
+object Inpainter : MaskFiller {
 
-    /** Replaces every pixel where [mask] is true. [mask] has one entry per pixel. */
-    fun inpaint(image: RgbImage, mask: BooleanArray) {
+    override fun fill(image: RgbImage, mask: BooleanArray) {
         require(mask.size == image.pixels.size) { "Mask does not match image" }
         val w = image.width
         val h = image.height
@@ -39,7 +38,7 @@ object Inpainter {
         }
         if (m.all { it }) return
 
-        fill(arrayOf(r, g, b), m, rw, rh)
+        diffuse(arrayOf(r, g, b), m, rw, rh)
 
         for (y in 0 until rh) for (x in 0 until rw) {
             val i = y * rw + x
@@ -50,7 +49,8 @@ object Inpainter {
         }
     }
 
-    private fun fill(ch: Array<FloatArray>, mask: BooleanArray, w: Int, h: Int) {
+    /** Spreads the known values of each channel smoothly into the cells where [mask] is true. */
+    internal fun diffuse(ch: Array<FloatArray>, mask: BooleanArray, w: Int, h: Int) {
         if (mask.none { it }) return
         if (w <= 4 || h <= 4) {
             seedWithMean(ch, mask)
@@ -79,7 +79,7 @@ object Inpainter {
         if (childMask.all { it }) {
             seedWithMean(ch, mask)
         } else {
-            fill(child, childMask, sw, sh)
+            diffuse(child, childMask, sw, sh)
             for (y in 0 until h) for (x in 0 until w) {
                 val i = y * w + x
                 if (!mask[i]) continue
