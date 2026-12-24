@@ -226,7 +226,7 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
         }
         val chip: Pair<String, Int>? = when {
             brushing -> null
-            facing -> when (val n = e.faces?.size) {
+            facing -> when (val n = e.faces?.count { !it.drawn }) {
                 null -> stringResource(if (e.facesDownloading) R.string.faces_downloading else R.string.faces_looking)
                 0 -> stringResource(if (e.facesFailed) R.string.faces_not_checked else R.string.faces_none)
                 else -> pluralStringResource(R.plurals.faces_found, n, n)
@@ -317,6 +317,8 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
             var cropW = max(regionMax * 2.6f, boxW / 4f).coerceAtMost(iw.toFloat())
             var cropH = cropW * boxH / boxW
             if (cropH > ih) { cropH = ih.toFloat(); cropW = min(iw.toFloat(), cropH * boxW / boxH) }
+            // Faces can be far apart: when the crop would cut some off, show the whole image.
+            if (cropW < r.width || cropH < r.height) { cropW = iw.toFloat(); cropH = ih.toFloat() }
             val zoom = min(boxW / cropW, boxH / cropH)
             val cx = r.x + r.width / 2f
             val cy = r.y + r.height / 2f
