@@ -111,7 +111,7 @@
     <string name="finding_mark">Finding the mark, %d%%</string>
     <string name="frame_to_mark">Frame to mark on</string>
     <string name="mark_moves">The mark moves</string>
-    <string name="follow_hint">Unblend finds it in every other frame and fills it there.</string>
+    <string name="follow_hint">Unblend finds it in all other frames and fills it there.</string>
     <string name="follow_failed">Unblend couldn’t follow this mark, so nothing changed. Try a frame where it shows clearly, and keep the box close to it.</string>
     <string name="followed_one">Mark found in %1$d%% of the video</string>
     <string name="followed_places">Mark found in %1$d%% of the video, at %2$d places</string>
