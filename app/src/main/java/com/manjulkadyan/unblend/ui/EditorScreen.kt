@@ -557,6 +557,8 @@ private fun ObjectPanel(vm: MainViewModel, e: EditorState) {
             },
         ),
         style = Ub.type.bodySm, color = Ub.colors.inkMuted,
+        // Room for the longest hint, so the photo does not move between taps.
+        minLines = 2,
     )
     if (e.working) {
         Spacer(Modifier.height(Space.xs))
