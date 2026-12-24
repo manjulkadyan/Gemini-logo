@@ -98,6 +98,14 @@ dependencies {
     // app small. Do not add com.google.ai.edge.litert:litert next to it.
     implementation("com.google.android.gms:play-services-litert:17.0.0")
 
+    // Finds text in photos, on the phone. Google Play services holds the models (about 4 MB a
+    // script), so each line here adds only a few hundred KB.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.2")
+
     // Google Play's in-app review prompt.
     implementation("com.google.android.play:review-ktx:2.0.2")
 

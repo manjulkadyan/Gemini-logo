@@ -84,6 +84,7 @@
     <!-- Editor -->
     <string name="mode_auto">Auto</string>
     <string name="mode_brush">Brush</string>
+    <string name="mode_text">Text</string>
     <string name="mark_found_at">AI mark found, %1$s</string>
     <string name="no_mark_found">No known AI mark found</string>
     <string name="match_original">Matched the Gemini template at %1$d × %1$d px, in its original place. Unblend can reverse the blend and restore these pixels exactly.</string>
@@ -111,6 +112,20 @@
     <string name="clear">Clear</string>
     <string name="fill_brushed_area">Fill brushed area</string>
     <string name="brush_video_off">Brushing works on images only.</string>
+    <string name="text_searching">Looking for text</string>
+    <string name="text_downloading">Getting the text finder from Google Play. This happens once.</string>
+    <string name="text_not_ready">The text finder isn’t on this phone yet. Connect to the internet and try again.</string>
+    <string name="text_failed">Unblend couldn’t look for text in this image. Try again.</string>
+    <string name="text_none">No text found</string>
+    <string name="text_none_body">If you can see text, use the brush to paint over it.</string>
+    <plurals name="text_selected">
+        <item quantity="one">%1$d of %2$d line of text selected</item>
+        <item quantity="other">%1$d of %2$d lines of text selected</item>
+    </plurals>
+    <string name="text_hint">Tap a line in the image to keep it or remove it.</string>
+    <string name="text_select_none">Select none</string>
+    <string name="text_select_all">Select all</string>
+    <string name="text_remove">Remove text</string>
     <string name="working">Working</string>
     <string name="removing_video">Removing, %d%%</string>
 

@@ -23,6 +23,7 @@ import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.StaticMarkLearner
+import com.manjulkadyan.unblend.core.TextMask
 import com.manjulkadyan.unblend.core.WatermarkEraser
 import com.manjulkadyan.unblend.monetize.Ads
 import com.manjulkadyan.unblend.monetize.Billing
@@ -310,6 +311,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun closeEditor() {
         editorJob?.cancel()
+        textJob?.cancel()
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
         // Waits for a running fill to stop, so not on the main thread.
@@ -318,12 +320,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMode(mode: EditMode) {
         val e = editor ?: return
-        if (mode == EditMode.BRUSH && item(e.id)?.kind == Kind.VIDEO) {
+        if (mode != EditMode.AUTO && item(e.id)?.kind == Kind.VIDEO) {
             snack = Snack.Message(R.string.brush_video_off)
             return
         }
         val cleaned = e.current?.cleaned != null
         editor = e.copy(mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
+        if (mode == EditMode.TEXT && e.text !is TextSearch.Found) findText()
     }
 
     fun toggleMarkOverlay() {
@@ -374,8 +377,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editor = e.copy(
             index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
             mode = if (v.cleaned != null) EditMode.AUTO else e.mode, strokes = emptyList(), brushedPixels = 0,
+            text = null,
         )
         setCleaned(e.id, v.cleaned)
+        if (editor?.mode == EditMode.TEXT) findText()
     }
 
     /** A different version is not the one that was saved, so the "Saved" note goes away. */
@@ -436,7 +441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         while (list.size > cap) list = listOf(list[0]) + list.drop(2)
         editor = e.copy(
             versions = list, index = list.size - 1, view = EditView.COMPARE, working = false, progress = null,
-            strokes = emptyList(), brushedPixels = 0,
+            strokes = emptyList(), brushedPixels = 0, text = null,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -609,6 +614,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             modelBytes = models.usedBytes()
         }
+    }
+
+    // Text
+
+    private var textJob: Job? = null
+
+    /** Looks for text in the version on screen. Every line found starts out selected. */
+    fun findText() {
+        val e = editor ?: return
+        val base = e.current ?: return
+        textJob?.cancel()
+        editor = e.copy(text = TextSearch.Running())
+        textJob = viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.Default) {
+                    TextFinder.find(context, base.image) {
+                        viewModelScope.launch { showText(base, TextSearch.Running(downloading = true)) }
+                    }
+                }
+            }
+            val err = result.exceptionOrNull()
+            if (err is CancellationException) throw err
+            if (err != null && err !is TextFinder.NotReadyException) Telemetry.recordError(err)
+            result.onSuccess { Telemetry.event(Ev.TEXT_SEARCHED, "count" to it.size) }
+            showText(
+                base,
+                result.getOrNull()?.let { TextSearch.Found(it, it.indices.toSet()) }
+                    ?: TextSearch.Failed(notReady = err is TextFinder.NotReadyException),
+            )
+        }
+    }
+
+    /** Drops an answer about a version that is no longer on screen. */
+    private fun showText(base: Version, text: TextSearch) {
+        val cur = editor ?: return
+        if (cur.current === base && cur.text is TextSearch.Running) editor = cur.copy(text = text)
+    }
+
+    fun toggleText(index: Int) {
+        val e = editor ?: return
+        val t = e.text as? TextSearch.Found ?: return
+        if (e.working || index !in t.boxes.indices) return
+        editor = e.copy(text = t.copy(selected = if (index in t.selected) t.selected - index else t.selected + index))
+    }
+
+    fun selectAllText(all: Boolean) {
+        val e = editor ?: return
+        val t = e.text as? TextSearch.Found ?: return
+        editor = e.copy(text = t.copy(selected = if (all) t.boxes.indices.toSet() else emptySet()))
+    }
+
+    fun removeText() {
+        val e = editor ?: return
+        val base = e.current ?: return
+        val t = e.text as? TextSearch.Found ?: return
+        if (t.selected.isEmpty()) return
+        Telemetry.event(Ev.TEXT_REMOVED, "count" to t.selected.size, "found" to t.boxes.size)
+        fillMask("text") { _, _ -> TextMask.of(ImageIo.toRgb(base.image), t.selected.map { t.boxes[it] }) }
     }
 
     /** Combines an earlier removal with a brush fill so counts and the changes view stay honest. */

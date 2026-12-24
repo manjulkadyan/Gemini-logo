@@ -127,6 +127,8 @@ object Ev {
     const val COPY_FAILED = "copy_failed"
     const val PASTE_FAILED = "paste_failed"
     const val BRUSH_USED = "brush_used"
+    const val TEXT_SEARCHED = "text_searched"
+    const val TEXT_REMOVED = "text_removed"
     const val AREA_FILLED = "area_filled"
     const val MODEL_DOWNLOAD = "model_download"
     const val COMPARE_OPENED = "compare_opened"

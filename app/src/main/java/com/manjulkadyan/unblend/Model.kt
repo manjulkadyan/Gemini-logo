@@ -6,6 +6,7 @@ import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.TextBox
 import java.io.File
 
 enum class Kind { IMAGE, VIDEO }
@@ -107,8 +108,16 @@ data class ModelRequest(
     enum class State { ASK, DOWNLOADING, FAILED, NO_SPACE }
 }
 
-enum class EditMode { AUTO, BRUSH }
+enum class EditMode { AUTO, BRUSH, TEXT }
 enum class EditView { EDIT, COMPARE, CHANGES }
+
+/** The lines of text found in the version on screen, and which of them to remove. */
+sealed interface TextSearch {
+    data class Running(val downloading: Boolean = false) : TextSearch
+    data class Found(val boxes: List<TextBox>, val selected: Set<Int>) : TextSearch
+    /** [notReady]: the text models are not on the phone yet. */
+    data class Failed(val notReady: Boolean) : TextSearch
+}
 
 /** One step in the editor's undo history. Index 0 is always the original. */
 class Version(val image: Bitmap, val cleaned: Cleaned?)
@@ -123,6 +132,8 @@ data class EditorState(
     val strokes: List<List<Pair<Float, Float>>> = emptyList(),
     val brushPx: Float = 32f,
     val brushedPixels: Int = 0,
+    /** Null until the Text tool has looked at this version. */
+    val text: TextSearch? = null,
     val showMark: Boolean = true,
     val working: Boolean = false,
     val progress: Float? = null,

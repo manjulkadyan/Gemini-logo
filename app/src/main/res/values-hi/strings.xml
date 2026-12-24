@@ -73,6 +73,7 @@
     <string name="place_bottom_right">नीचे दाएं</string>
     <string name="mode_auto">ऑटो</string>
     <string name="mode_brush">ब्रश</string>
+    <string name="mode_text">टेक्स्ट</string>
     <string name="mark_found_at">AI निशान मिला, %1$s</string>
     <string name="no_mark_found">कोई जाना-पहचाना AI निशान नहीं मिला</string>
     <string name="match_original">Gemini टेम्पलेट %1$d × %1$d px पर, अपनी असली जगह पर मिला। Unblend ब्लेंड को उलटकर इन पिक्सल को बिल्कुल सही वापस ला सकता है।</string>
@@ -100,6 +101,20 @@
     <string name="clear">साफ़ करें</string>
     <string name="fill_brushed_area">ब्रश किया हिस्सा भरें</string>
     <string name="brush_video_off">ब्रश सिर्फ़ इमेज पर काम करता है।</string>
+    <string name="text_searching">टेक्स्ट ढूंढा जा रहा है</string>
+    <string name="text_downloading">Google Play से टेक्स्ट फ़ाइंडर लाया जा रहा है। यह सिर्फ़ एक बार होता है।</string>
+    <string name="text_not_ready">टेक्स्ट फ़ाइंडर अभी इस फ़ोन पर नहीं है। इंटरनेट से कनेक्ट करके फिर कोशिश करें।</string>
+    <string name="text_failed">Unblend इस इमेज में टेक्स्ट नहीं ढूंढ पाया। फिर कोशिश करें।</string>
+    <string name="text_none">कोई टेक्स्ट नहीं मिला</string>
+    <string name="text_none_body">अगर आपको टेक्स्ट दिखता है, तो उस पर ब्रश करें।</string>
+    <plurals name="text_selected">
+        <item quantity="one">टेक्स्ट की %2$d में से %1$d लाइन चुनी गई</item>
+        <item quantity="other">टेक्स्ट की %2$d में से %1$d लाइनें चुनी गईं</item>
+    </plurals>
+    <string name="text_hint">किसी लाइन को रखने या हटाने के लिए इमेज में उस पर टैप करें।</string>
+    <string name="text_select_none">कोई न चुनें</string>
+    <string name="text_select_all">सभी चुनें</string>
+    <string name="text_remove">टेक्स्ट हटाएं</string>
     <string name="working">काम हो रहा है</string>
     <string name="removing_video">हटाया जा रहा है, %d%%</string>
     <string name="before">पहले</string>

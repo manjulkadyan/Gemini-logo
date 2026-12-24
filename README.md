@@ -13,11 +13,13 @@ An Android app that takes the visible AI mark off images and videos, on the phon
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
 - **Brush.** Paint over anything the auto pass missed and an AI model on the phone redraws what was
   behind it. If the model cannot run, the area is filled from nearby colours.
+- **Text.** Finds the lines of text in a photo (Latin, Devanagari, Korean, Japanese and Chinese letters)
+  and removes the ones you leave selected, with the same fill as the brush.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
-  Picker only (no storage permission). The app uses the network only for ads, Pro purchases, AI model downloads,
-  usage analytics and crash reports.
+  Picker only (no storage permission). The app uses the network only for ads, Pro purchases, AI model
+  downloads, usage analytics and crash reports.
 - **Free and Pro.** Free users get a daily number of saves, can watch a rewarded ad for one more
   save, and see ads. Unblend Pro (RevenueCat) removes the daily limit and all ads.
 
@@ -68,6 +70,14 @@ Without the download, or on a phone that cannot run it, the area is filled from 
 
 A tool that selects something to erase calls `MainViewModel.fillMask` with its mask. A tool with a model of
 its own adds it to `AiModel` and calls `MainViewModel.withModel`.
+
+### How text removal works
+
+`TextFinder` runs Google's ML Kit text recognition on the phone, once per script, and `TextBoxes` joins
+the lines they report. The models belong to Google Play services, which fetches them when the app is
+installed from Play, so they are not in the APK. If they are missing the Text tool asks for them, and a
+phone without Google Play services cannot use the tool. `TextMask` follows the shape of the letters
+where they have a clear colour of their own and covers the whole line where they do not.
 
 ## Build
 
@@ -151,6 +161,8 @@ logcat with the tag `UnblendTelemetry`.
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
 | `brush_used` | `strokes` | The brushed area was filled |
 | `model_download` | `model`, `result` | An AI model download ended. `result` is `done`, `failed` or `no_space` |
+| `text_searched` | `count` | The Text tool looked at a photo. `count` is lines found |
+| `text_removed` | `count`, `found` | Text was removed. `count` is lines selected |
 | `area_filled` | `tool`, `engine` | A fill ended. `engine` is `gpu`, `cpu` or `spread` (nearby colours) |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |
