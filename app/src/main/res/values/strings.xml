@@ -108,6 +108,15 @@
     <string name="brush_hint">Paint over the mark.</string>
     <string name="eraser_hint">Rub out anything you marked by mistake.</string>
     <string name="every_frame_hint">Unblend fills this area in every frame.</string>
+    <string name="finding_mark">Finding the mark, %d%%</string>
+    <string name="frame_to_mark">Frame to mark on</string>
+    <string name="mark_moves">The mark moves</string>
+    <string name="follow_hint">Unblend finds it in every other frame and fills it there.</string>
+    <string name="follow_failed">Unblend couldn’t follow this mark, so nothing changed. Try a frame where it shows clearly, and keep the box close to it.</string>
+    <string name="followed_one">Mark found in %1$d%% of the video</string>
+    <string name="followed_places">Mark found in %1$d%% of the video, at %2$d places</string>
+    <string name="followed_gaps">Grey parts were left alone. If the mark shows there, pick a frame in that part and mark it again.</string>
+    <string name="removed_video_followed_body">The mark was followed and filled from its surroundings, so it can look soft over busy backgrounds. Play it before you save.</string>
     <string name="marked_pixels">Marked: %1$s px</string>
     <string name="fill_marked_area">Fill marked area</string>
     <string name="marked_everything">The whole picture is marked. Leave some of it unmarked, so Unblend has something to fill from.</string>

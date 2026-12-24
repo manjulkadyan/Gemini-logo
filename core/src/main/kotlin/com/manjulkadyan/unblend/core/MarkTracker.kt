@@ -144,7 +144,7 @@ class MarkTracker(private val marked: LumaFrame, private val drawn: MarkedArea) 
             if (hit == null) hit = Hit(timeUs, region.x.toFloat(), region.y.toFloat(), 0f)
             hits += hit
             // A poor frame keeps the last sure place as the one to look near.
-            lost = if (hit.score >= SURE) 0 else lost + 1
+            lost = if (hit.score >= FAIR) 0 else lost + 1
             if (hit.score >= SURE) {
                 last = hit
                 pool.offer(f, hit.x.roundToInt(), hit.y.roundToInt(), region)

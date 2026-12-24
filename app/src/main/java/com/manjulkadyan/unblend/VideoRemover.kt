@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
@@ -13,6 +14,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.manjulkadyan.unblend.core.MovingArea
 import com.manjulkadyan.unblend.core.VideoFix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -53,7 +55,7 @@ object VideoRemover {
                 })
                 .build()
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source))
-                .setEffects(Effects(emptyList(), listOfNotNull(fix.mark?.let(::UnblendEffect), fix.area?.let { MarkedAreaEffect(it, offsets(fix)) })))
+                .setEffects(Effects(emptyList(), effects(fix)))
                 .build()
             val holder = ProgressHolder()
             poll = Runnable {
@@ -74,16 +76,19 @@ object VideoRemover {
         }
     }
 
+    private fun effects(fix: VideoFix): List<Effect> =
+        listOfNotNull(fix.mark?.let(::UnblendEffect), fix.area?.let { MarkedAreaEffect(it) }) +
+            fix.moving.map { MarkedAreaEffect(it.area, offsets(it)) }
+
     /**
      * Paths count time from the first frame, and an encoder may start its clock elsewhere,
      * so the first frame it asks about is taken as zero.
      */
-    private fun offsets(fix: VideoFix): (Long) -> AreaOffset? {
-        if (fix.path == null) return { AreaOffset(0, 0) }
+    private fun offsets(m: MovingArea): (Long) -> AreaOffset? {
         var first: Long? = null
         return { timeUs ->
             val start = first ?: timeUs.also { first = it }
-            fix.offsetAt(timeUs - start)?.let { (dx, dy) -> AreaOffset(dx, dy) }
+            m.offsetAt(timeUs - start)?.let { (dx, dy) -> AreaOffset(dx, dy) }
         }
     }
 }

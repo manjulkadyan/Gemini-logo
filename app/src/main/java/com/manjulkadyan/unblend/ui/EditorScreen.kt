@@ -23,12 +23,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -81,6 +85,7 @@ import com.manjulkadyan.unblend.Scan
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkPoint
 import com.manjulkadyan.unblend.core.MarkShape
+import com.manjulkadyan.unblend.core.MovingArea
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Removal
 import kotlin.math.abs
@@ -464,7 +469,7 @@ private fun WorkingLine(e: EditorState) {
     if (!e.working) return
     val p = e.progress
     Text(
-        if (p != null) stringResource(R.string.removing_video, (p * 100).roundToInt()) else stringResource(R.string.working),
+        if (p != null) stringResource(if (e.finding) R.string.finding_mark else R.string.removing_video, (p * 100).roundToInt()) else stringResource(R.string.working),
         style = Ub.type.caption, color = Ub.colors.inkMuted,
     )
     Spacer(Modifier.height(Space.xs))
@@ -542,10 +547,13 @@ private fun BrushPanel(vm: MainViewModel, item: Item, e: EditorState) {
         },
     )
     Text(
-        if (item.kind == Kind.VIDEO && e.tool != MarkTool.ERASER) hint + " " + stringResource(R.string.every_frame_hint) else hint,
+        if (item.kind == Kind.VIDEO && e.tool != MarkTool.ERASER) {
+            hint + " " + stringResource(if (e.follow) R.string.follow_hint else R.string.every_frame_hint)
+        } else hint,
         style = Ub.type.bodySm, color = c.inkMuted,
     )
     Spacer(Modifier.height(Space.s))
+    if (item.kind == Kind.VIDEO) VideoMarking(vm, item, e)
     if (e.tool != MarkTool.BOX) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.brush_size), style = Ub.type.label, color = c.ink, modifier = Modifier.weight(1f))
@@ -566,6 +574,72 @@ private fun BrushPanel(vm: MainViewModel, item: Item, e: EditorState) {
     }
 }
 
+/** Which frame to mark on, and whether the mark moves. */
+@Composable
+private fun VideoMarking(vm: MainViewModel, item: Item, e: EditorState) {
+    val c = Ub.colors
+    var time by remember(e.id, e.frameTimeUs) { mutableFloatStateOf(e.frameTimeUs.toFloat()) }
+    val total = (item.durationMs * 1000f).coerceAtLeast(1f)
+    val label = stringResource(R.string.frame_to_mark)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = Ub.type.label, color = c.ink, modifier = Modifier.weight(1f))
+        Text(formatTenths(time), style = Ub.type.label, color = c.inkMuted)
+    }
+    Slider(
+        value = time.coerceIn(0f, total), onValueChange = { time = it }, onValueChangeFinished = { vm.pickFrame(time.toLong()) },
+        valueRange = 0f..total, enabled = !e.working,
+        colors = SliderDefaults.colors(thumbColor = c.ink, activeTrackColor = c.ink, inactiveTrackColor = c.line),
+        modifier = Modifier.semantics { contentDescription = label },
+    )
+    Row(
+        Modifier.fillMaxWidth().toggleable(e.follow, enabled = !e.working, role = Role.Switch, onValueChange = vm::setFollow)
+            .padding(vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.mark_moves), style = Ub.type.label, color = c.ink, modifier = Modifier.weight(1f))
+        Switch(
+            // The whole row is the control.
+            checked = e.follow, onCheckedChange = null, enabled = !e.working,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = c.surface, checkedTrackColor = c.ink,
+                uncheckedThumbColor = c.inkMuted, uncheckedTrackColor = c.surface, uncheckedBorderColor = c.inkMuted,
+            ),
+        )
+    }
+    Spacer(Modifier.height(Space.s))
+}
+
+/** Seconds with one decimal, since a mark can jump several times in a second or two. */
+private fun formatTenths(timeUs: Float): String =
+    String.format(java.util.Locale.getDefault(), "%.1f s", timeUs / 1_000_000f)
+
+/** Where a followed mark was found: a bar per place it stayed at, with gaps where it was not seen. */
+@Composable
+private fun FollowedStrip(m: MovingArea, durationMs: Long) {
+    val c = Ub.colors
+    val stops = remember(m) { m.path.stops() }
+    val total = (durationMs * 1000f).coerceAtLeast(1f)
+    val percent = (m.path.coverage * 100).toInt()
+    Text(
+        if (stops.size == 1) stringResource(R.string.followed_one, percent) else stringResource(R.string.followed_places, percent, stops.size),
+        style = Ub.type.caption, color = c.ink,
+    )
+    Spacer(Modifier.height(Space.xs))
+    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+        drawRect(c.line)
+        val gap = 2.dp.toPx()
+        for (s in stops) {
+            val x0 = size.width * (s.startUs / total)
+            val x1 = size.width * (s.endUs / total).coerceAtMost(1f)
+            drawRect(c.restored, Offset(x0, 0f), Size(max(1f, x1 - x0 - gap), size.height))
+        }
+    }
+    if (percent < 97) {
+        Spacer(Modifier.height(Space.xs))
+        Text(stringResource(R.string.followed_gaps), style = Ub.type.caption, color = c.inkMuted)
+    }
+}
+
 @Composable
 private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
@@ -580,6 +654,7 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     StatusLine(icon, title, c.restored, strong = true)
     Spacer(Modifier.height(Space.xs))
     val body = when {
+        cleaned.fix?.moving?.isNotEmpty() == true -> stringResource(R.string.removed_video_followed_body)
         cleaned.fix?.area != null -> stringResource(R.string.removed_video_marked_body)
         cleaned.fix?.mark?.learned == true -> stringResource(R.string.removed_video_learned_body)
         item.kind == Kind.VIDEO -> stringResource(R.string.removed_video_body)
@@ -588,6 +663,10 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         else -> stringResource(R.string.removed_estimated_body, count(cleaned.filled))
     }
     Text(body, style = Ub.type.bodySm, color = c.inkMuted)
+    cleaned.fix?.moving?.forEach {
+        Spacer(Modifier.height(Space.s))
+        FollowedStrip(it, item.durationMs)
+    }
     if (item.kind == Kind.IMAGE && cleaned.method != Removal.Method.ESTIMATED && cleaned.changed > 0) {
         Spacer(Modifier.height(Space.s))
         ExactBadge(exactShare(cleaned.changed, cleaned.filled))

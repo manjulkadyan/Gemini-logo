@@ -93,6 +93,15 @@
     <string name="brush_hint">Tô lên dấu.</string>
     <string name="eraser_hint">Tẩy phần bạn đánh dấu nhầm.</string>
     <string name="every_frame_hint">Unblend lấp vùng này trong mọi khung hình.</string>
+    <string name="finding_mark">Đang tìm dấu, %d%%</string>
+    <string name="frame_to_mark">Khung hình để đánh dấu</string>
+    <string name="mark_moves">Dấu di chuyển</string>
+    <string name="follow_hint">Unblend tìm dấu trong mọi khung hình khác và lấp tại đó.</string>
+    <string name="follow_failed">Unblend không theo được dấu này nên không thay đổi gì. Hãy chọn khung hình thấy rõ dấu và vẽ khung sát dấu.</string>
+    <string name="followed_one">Tìm thấy dấu trong %1$d%% video</string>
+    <string name="followed_places">Tìm thấy dấu trong %1$d%% video, tại %2$d vị trí</string>
+    <string name="followed_gaps">Phần màu xám được giữ nguyên. Nếu dấu xuất hiện ở đó, hãy chọn một khung hình trong phần đó và đánh dấu lại.</string>
+    <string name="removed_video_followed_body">Dấu đã được theo dõi và lấp từ xung quanh, nên có thể hơi mờ trên nền phức tạp. Hãy phát thử trước khi lưu.</string>
     <string name="marked_pixels">Đã đánh dấu: %1$s px</string>
     <string name="fill_marked_area">Lấp vùng đã đánh dấu</string>
     <string name="marked_everything">Toàn bộ hình đã được đánh dấu. Hãy chừa lại một phần để Unblend có chỗ lấy màu lấp vào.</string>

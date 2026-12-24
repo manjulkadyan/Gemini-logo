@@ -93,6 +93,15 @@
     <string name="brush_hint">마크 위를 칠하세요.</string>
     <string name="eraser_hint">잘못 표시한 부분을 문질러 지우세요.</string>
     <string name="every_frame_hint">모든 프레임에서 이 영역을 채웁니다.</string>
+    <string name="finding_mark">마크 찾는 중, %d%%</string>
+    <string name="frame_to_mark">표시할 프레임</string>
+    <string name="mark_moves">마크가 움직임</string>
+    <string name="follow_hint">Unblend가 다른 모든 프레임에서 마크를 찾아 그 자리를 채웁니다.</string>
+    <string name="follow_failed">이 마크를 따라갈 수 없어 아무것도 바꾸지 않았습니다. 마크가 또렷한 프레임을 고르고 마크에 가깝게 표시해 보세요.</string>
+    <string name="followed_one">영상의 %1$d%%에서 마크를 찾음</string>
+    <string name="followed_places">영상의 %1$d%%, %2$d곳에서 마크를 찾음</string>
+    <string name="followed_gaps">회색 부분은 그대로 두었습니다. 그 부분에 마크가 보이면 해당 프레임을 골라 다시 표시하세요.</string>
+    <string name="removed_video_followed_body">마크를 따라가며 주변을 바탕으로 채웠습니다. 복잡한 배경에서는 흐릿해 보일 수 있습니다. 저장하기 전에 재생해 보세요.</string>
     <string name="marked_pixels">표시됨: %1$s px</string>
     <string name="fill_marked_area">표시한 영역 채우기</string>
     <string name="marked_everything">화면 전체가 표시되어 있습니다. 주변을 바탕으로 채울 수 있도록 일부를 남겨 두세요.</string>

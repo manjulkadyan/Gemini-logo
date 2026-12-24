@@ -134,7 +134,7 @@ class MarkTrackerTest {
     @Test
     fun fixMovesTheAreaAlongThePath() {
         val res = assertNotNull(track(60, pan = 5, markedAt = 20, place = jumping))
-        val fix = VideoFix(area = res.area, path = res.path)
+        val fix = VideoFix(moving = listOf(MovingArea(res.area, res.path)))
         val t = 40
         fun rgb(f: LumaFrame) = RgbImage(w, h, IntArray(w * h) { val v = f.data[it].toInt() and 0xFF; RgbImage.argb(255, v, v, v) })
         val before = rgb(frame(t, 5, jumping(t)))
