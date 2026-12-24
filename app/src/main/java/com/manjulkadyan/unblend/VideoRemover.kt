@@ -53,7 +53,7 @@ object VideoRemover {
                 })
                 .build()
             val item = EditedMediaItem.Builder(MediaItem.fromUri(source))
-                .setEffects(Effects(emptyList(), listOfNotNull(fix.mark?.let(::UnblendEffect), fix.area?.let { MarkedAreaEffect(it) })))
+                .setEffects(Effects(emptyList(), listOfNotNull(fix.mark?.let(::UnblendEffect), fix.area?.let { MarkedAreaEffect(it, offsets(fix)) })))
                 .build()
             val holder = ProgressHolder()
             poll = Runnable {
@@ -71,6 +71,19 @@ object VideoRemover {
                     output.delete()
                 }
             }
+        }
+    }
+
+    /**
+     * Paths count time from the first frame, and an encoder may start its clock elsewhere,
+     * so the first frame it asks about is taken as zero.
+     */
+    private fun offsets(fix: VideoFix): (Long) -> AreaOffset? {
+        if (fix.path == null) return { AreaOffset(0, 0) }
+        var first: Long? = null
+        return { timeUs ->
+            val start = first ?: timeUs.also { first = it }
+            fix.offsetAt(timeUs - start)?.let { (dx, dy) -> AreaOffset(dx, dy) }
         }
     }
 }
