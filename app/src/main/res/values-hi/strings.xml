@@ -97,6 +97,15 @@
     <string name="brush_hint">निशान पर रंग भरें।</string>
     <string name="eraser_hint">जो हिस्सा गलती से चुना गया, उसे मिटाएं।</string>
     <string name="every_frame_hint">Unblend यह हिस्सा हर फ़्रेम में भरता है।</string>
+    <string name="finding_mark">निशान ढूंढा जा रहा है, %d%%</string>
+    <string name="frame_to_mark">किस फ़्रेम पर चुनना है</string>
+    <string name="mark_moves">निशान हिलता है</string>
+    <string name="follow_hint">Unblend इसे बाकी हर फ़्रेम में ढूंढकर वहीं भरता है।</string>
+    <string name="follow_failed">Unblend इस निशान का पीछा नहीं कर सका, इसलिए कुछ नहीं बदला। ऐसा फ़्रेम चुनें जिसमें निशान साफ़ दिखे और बॉक्स उसके पास रखें।</string>
+    <string name="followed_one">वीडियो के %1$d%% हिस्से में निशान मिला</string>
+    <string name="followed_places">वीडियो के %1$d%% हिस्से में, %2$d जगहों पर निशान मिला</string>
+    <string name="followed_gaps">स्लेटी हिस्से नहीं बदले गए। अगर वहां निशान दिखे, तो उस हिस्से का फ़्रेम चुनकर फिर से निशान चुनें।</string>
+    <string name="removed_video_followed_body">निशान का पीछा करके उसे आसपास से भरा गया, इसलिए भरे-भरे बैकग्राउंड पर वह धुंधला दिख सकता है। सेव करने से पहले वीडियो चलाकर देखें।</string>
     <string name="marked_pixels">चुना गया: %1$s px</string>
     <string name="fill_marked_area">चुना हिस्सा भरें</string>
     <string name="marked_everything">पूरी तस्वीर चुनी हुई है। कुछ हिस्सा छोड़ दें, ताकि Unblend उससे भर सके।</string>

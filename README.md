@@ -13,6 +13,8 @@ An Android app that takes the visible AI mark off images and videos, fully offli
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
 - **Mark by hand.** Draw a box or brush over anything the auto pass missed, on images and videos, with an
   eraser and undo. It is filled from the surroundings, on a video in every frame.
+- **Follow a moving mark.** Mark it on any one frame and turn on "The mark moves". Unblend finds it in the
+  other frames, whether it jumps or glides, and fills it there. A strip shows where it was found.
 - **Play before saving.** A cleaned video plays in the editor, with sound, before it is saved.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
@@ -38,8 +40,8 @@ dark themes follow the system or the setting.
 
 | Module | What it holds |
 | --- | --- |
-| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`, `MarkedArea`, `EdgeFill`). No Android dependencies, unit tested on the JVM. |
-| `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `MarkedAreaEffect`, `VideoRemover`), saving and settings. |
+| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`, `MarkedArea`, `EdgeFill`, `MarkTracker`). No Android dependencies, unit tested on the JVM. |
+| `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `MarkedAreaEffect`, `VideoRemover`, `MarkFollower`), saving and settings. |
 
 ### How detection works
 
@@ -50,6 +52,16 @@ dark themes follow the system or the setting.
 3. Every candidate is confirmed by fitting the logo strength: the fit must remove most of the logo's
    outline energy. Plain image content never passes that test, which keeps false alarms away.
 4. For video, a handful of frames are averaged first: moving content washes out, the static mark stays.
+
+### How following works
+
+1. The outline of the marked thing is compared by edge direction, near its last place first and over the
+   whole frame when that match is poor.
+2. The scene behind it is taken out of the outline, using the moment the mark leaves or reaches the marked
+   place, or the median of all matched places. The video is then searched again with the clean outline.
+3. The area to fill is cut down to the mark's own strokes, and moved to its place in every frame.
+
+The mark has to keep its size and shape. Very faint marks over heavily compressed video can be lost.
 
 On the 29 real Gemini samples from the reference project the engine finds 27, finds 16 of 18 resized,
 re-compressed or cropped variants, and raises no false alarm on 29 logo-free crops.
@@ -135,6 +147,7 @@ logcat with the tag `UnblendTelemetry`.
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
 | `brush_used` | `strokes`, `kind` | The area marked by hand was filled |
 | `preview_played` | none | A cleaned video was played in the editor |
+| `mark_followed` | `found`, `places` | Looking for a moving mark ended. `found` is the percent of frames, 0 when it failed |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |
 | `paywall_shown` | `source` | Pro plans showed, in the Pro sheet or in the free-saves sheet |
@@ -177,7 +190,7 @@ UNBLEND_SAMPLES=/path/to/images UNBLEND_OUT=/tmp/out ./gradlew :core:test --test
   not set up yet, debug builds simulate them so the flow can be tried. Free saves: 3 a day. Pro plans:
   $1 a month, $7 a year or $15 lifetime.
 - Templates for other AI tools' visible marks.
-- Following a mark that moves during a video, and an on-device ML inpainting model for large marked areas.
+- An on-device ML inpainting model for large marked areas.
 
 ## Credits
 

@@ -124,6 +124,12 @@ data class EditorState(
     val showMark: Boolean = true,
     val working: Boolean = false,
     val progress: Float? = null,
+    /** Videos: time of the frame on show, in microseconds from the start. */
+    val frameTimeUs: Long = 0,
+    /** Videos: the marked thing moves, so find it in every frame before filling. */
+    val follow: Boolean = false,
+    /** True while a moving mark is being looked for, before the video is cleaned. */
+    val finding: Boolean = false,
 ) {
     val current: Version? get() = versions.getOrNull(index)
     val original: Version? get() = versions.firstOrNull()

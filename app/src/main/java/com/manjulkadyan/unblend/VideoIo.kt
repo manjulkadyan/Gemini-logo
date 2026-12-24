@@ -35,6 +35,17 @@ object VideoIo {
         }
     }
 
+    /** The full-size frame nearest to [timeUs], or null when the video gives none there. */
+    fun still(context: Context, uri: Uri, timeUs: Long): Bitmap? {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(context, uri)
+            return frameAt(r, timeUs)
+        } finally {
+            r.release()
+        }
+    }
+
     /** The same corner of many frames, placed at ([x], [y]) in the full frame. */
     class CornerFrames(val x: Int, val y: Int, val frames: List<RgbImage>)
 
