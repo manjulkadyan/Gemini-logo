@@ -11,7 +11,8 @@ An Android app that takes the visible AI mark off images and videos, fully offli
   copies (any scale) and cropped copies, which is where most one-tap removers fail.
 - **Video.** Finds the static mark across frames of a Gemini/Veo clip and reverses the blend on every
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
-- **Brush.** Paint over anything the auto pass missed and it is filled from the surroundings.
+- **Brush.** Paint over anything the auto pass missed and an AI model on the phone redraws what was
+  behind it. If the model cannot run, the area is filled from nearby colours.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
@@ -36,7 +37,7 @@ dark themes follow the system or the setting.
 
 | Module | What it holds |
 | --- | --- |
-| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`). No Android dependencies, unit tested on the JVM. |
+| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `ModelFiller`, `Inpainter`). No Android dependencies, unit tested on the JVM. |
 | `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `VideoRemover`), saving and settings. |
 
 ### How detection works
@@ -51,6 +52,16 @@ dark themes follow the system or the setting.
 
 On the 29 real Gemini samples from the reference project the engine finds 27, finds 16 of 18 resized,
 re-compressed or cropped variants, and raises no false alarm on 29 logo-free crops.
+
+### How the AI fill works
+
+The model is [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN) (MIT licence), bundled in the app and
+run with LiteRT: on the GPU where possible, then on the processor. It works on a 512 px square, so
+`ModelFiller` splits the mask into separate areas and fills each in a crop. Thin areas keep full
+resolution, thick ones are scaled down so the model still sees enough around them. The colours are
+then matched at the edge of the mask, and nothing outside the mask changes.
+
+A tool that selects something to erase calls `MainViewModel.fillMask` with its mask.
 
 ## Build
 
@@ -132,6 +143,7 @@ logcat with the tag `UnblendTelemetry`.
 | `batch_completed` | counts | A batch removal ended |
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
 | `brush_used` | `strokes` | The brushed area was filled |
+| `area_filled` | `tool`, `engine` | A fill ended. `engine` is `gpu`, `cpu` or `spread` (nearby colours) |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |
 | `paywall_shown` | `source` | Pro plans showed, in the Pro sheet or in the free-saves sheet |
