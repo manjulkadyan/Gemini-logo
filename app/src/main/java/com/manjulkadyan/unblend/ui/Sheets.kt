@@ -44,6 +44,7 @@ import com.manjulkadyan.unblend.FormatPref
 import com.manjulkadyan.unblend.ImageIo
 import com.manjulkadyan.unblend.Kind
 import com.manjulkadyan.unblend.MainViewModel
+import com.manjulkadyan.unblend.ModelRequest
 import com.manjulkadyan.unblend.ProPlan
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.SaveRequest
@@ -323,6 +324,52 @@ fun LeaveSheet(vm: MainViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             SecondaryButton(stringResource(R.string.leave), vm::closeQueue, Modifier.weight(1f))
             PrimaryButton(stringResource(R.string.leave_stay), vm::stayInQueue, Modifier.weight(1f))
+        }
+    }
+}
+
+/** Offers the one-time download of an AI model, then shows it running. */
+@Composable
+fun ModelSheet(vm: MainViewModel, r: ModelRequest) {
+    val c = Ub.colors
+    val size = bytesLabel(r.model.bytes)
+    UbSheet(vm::dismissModelRequest) {
+        Text(stringResource(r.model.title), style = Ub.type.title, color = c.ink)
+        Spacer(Modifier.height(Space.s))
+        Text(stringResource(r.model.body, size), style = Ub.type.body, color = c.inkMuted)
+        if (r.metered && r.state != ModelRequest.State.DOWNLOADING) {
+            Spacer(Modifier.height(Space.m))
+            StatusLine(R.drawable.ic_info, stringResource(R.string.model_metered), c.ink)
+        }
+        when (r.state) {
+            ModelRequest.State.FAILED -> {
+                Spacer(Modifier.height(Space.m))
+                StatusLine(R.drawable.ic_alert, stringResource(R.string.model_failed), c.mark)
+            }
+            ModelRequest.State.NO_SPACE -> {
+                Spacer(Modifier.height(Space.m))
+                StatusLine(R.drawable.ic_alert, stringResource(R.string.model_no_space), c.mark)
+            }
+            else -> Unit
+        }
+        Spacer(Modifier.height(Space.xl))
+        if (r.state == ModelRequest.State.DOWNLOADING) {
+            Text(stringResource(R.string.model_downloading, (r.progress * 100).toInt()), style = Ub.type.label, color = c.ink)
+            Spacer(Modifier.height(Space.s))
+            ThinProgress(r.progress)
+            Spacer(Modifier.height(Space.l))
+            SecondaryButton(stringResource(R.string.model_stop), vm::dismissModelRequest, Modifier.fillMaxWidth())
+        } else {
+            PrimaryButton(
+                if (r.state == ModelRequest.State.ASK) stringResource(R.string.model_download, size) else stringResource(R.string.model_retry),
+                vm::downloadModel, Modifier.fillMaxWidth(),
+            )
+            if (r.hasQuick) {
+                Spacer(Modifier.height(Space.s))
+                SecondaryButton(stringResource(R.string.quick_fill), vm::useQuickFill, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(Space.s))
+                Text(stringResource(R.string.quick_fill_detail), style = Ub.type.caption, color = c.inkMuted)
+            }
         }
     }
 }

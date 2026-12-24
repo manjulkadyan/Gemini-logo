@@ -1,6 +1,6 @@
 # Unblend
 
-An Android app that takes the visible AI mark off images and videos, fully offline.
+An Android app that takes the visible AI mark off images and videos, on the phone itself.
 
 ## What it does
 
@@ -11,14 +11,19 @@ An Android app that takes the visible AI mark off images and videos, fully offli
   copies (any scale) and cropped copies, which is where most one-tap removers fail.
 - **Video.** Finds the static mark across frames of a Gemini/Veo clip and reverses the blend on every
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
-- **Brush.** Paint over anything the auto pass missed and it is filled from the surroundings.
+- **Mark by hand.** Draw a box or brush over anything the auto pass missed, on images and videos, with an
+  eraser and undo. On an image, an AI model on the phone redraws what was behind it, or nearby colours fill it
+  when the model cannot run. On a video, the area is filled from its surroundings in every frame.
+- **Follow a moving mark.** Mark it on any one frame and turn on "The mark moves". Unblend finds it in the
+  other frames, whether it jumps or glides, and fills it there. A strip shows where it was found.
+- **Play before saving.** A cleaned video plays in the editor, with sound, before it is saved.
 - **Hidden data.** Shows the location, camera, date and author stored inside a photo, and saves a copy
   without them. Android blanks the location in picked photos, so the app says when one was hidden and,
   on phones whose picker supports it, lets people choose the photo again with its location.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
-  Picker only (no storage permission). The app uses the network only for ads, Pro purchases,
+  Picker only (no storage permission). The app uses the network only for ads, Pro purchases, AI model downloads,
   usage analytics and crash reports.
 - **Free and Pro.** Free users get a daily number of saves, can watch a rewarded ad for one more
   save, and see ads. Unblend Pro (RevenueCat) removes the daily limit and all ads.
@@ -39,8 +44,8 @@ dark themes follow the system or the setting.
 
 | Module | What it holds |
 | --- | --- |
-| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`). No Android dependencies, unit tested on the JVM. |
-| `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `VideoRemover`), saving and settings. |
+| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `ModelFiller`, `Inpainter`, `MarkedArea`, `EdgeFill`, `MarkTracker`). No Android dependencies, unit tested on the JVM. |
+| `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `MarkedAreaEffect`, `VideoRemover`, `MarkFollower`), saving and settings. |
 
 ### How detection works
 
@@ -52,12 +57,38 @@ dark themes follow the system or the setting.
    outline energy. Plain image content never passes that test, which keeps false alarms away.
 4. For video, a handful of frames are averaged first: moving content washes out, the static mark stays.
 
+### How following works
+
+1. The outline of the marked thing is compared by edge direction, near its last place first and over the
+   whole frame when that match is poor.
+2. The scene behind it is taken out of the outline, using the moment the mark leaves or reaches the marked
+   place, or the median of all matched places. The video is then searched again with the clean outline.
+3. The area to fill is cut down to the mark's own strokes, and moved to its place in every frame.
+
+The mark has to keep its size and shape. Very faint marks over heavily compressed video can be lost.
+
 On the 29 real Gemini samples from the reference project the engine finds 27, finds 16 of 18 resized,
 re-compressed or cropped variants, and raises no false alarm on 29 logo-free crops.
 
+### How the AI fill works
+
+The model is [LaMa](https://github.com/advimman/lama) (big-lama, Apache 2.0). It is not part of the app: the
+first fill offers a one-time download of 104 MB. `ModelStore` resumes a stopped download, checks its
+SHA-256 and keeps it out of backups. It comes from Hugging Face. The Remote Config key `model_mirror`
+can hold the `https` address of a folder with the same file names, which is then tried first.
+
+The model runs with the LiteRT copy in Google Play services, on the GPU where possible, then on the
+processor. It works on a 512 px square, so `ModelFiller` splits the mask into separate areas and fills
+each in a crop. Thin areas keep full resolution, thick ones are scaled down so the model still sees
+enough around them. The colours are then matched at the edge of the mask, and nothing outside it changes.
+Without the download, or on a phone that cannot run it, the area is filled from nearby colours.
+
+A tool that selects something to erase calls `MainViewModel.fillMask` with its mask. A tool with a model of
+its own adds it to `AiModel` and calls `MainViewModel.withModel`.
+
 ## Build
 
-Requires JDK 17 and the Android SDK (API 35).
+Requires JDK 17 and the Android SDK (API 36).
 
 ```bash
 ./gradlew :core:test          # engine tests (no Android SDK needed)
@@ -92,6 +123,7 @@ shows Google's test ads, and Pro cannot be bought (debug builds can turn Pro on 
    | `upsell_after_batch` | true | Snackbar with a Pro offer after a batch save of 3 or more files |
    | `paywall_default_plan` | yearly | Plan selected first in the Pro sheet: `monthly`, `yearly` or `lifetime` |
    | `lifetime_enabled` | true | Shows the lifetime plan in the Pro sheet |
+   | `model_mirror` | empty | Folder address to try first for AI model downloads |
 
    The upsells and the chip also need `paywall_enabled`. Each upsell shows at most once each
    time the app runs.
@@ -134,7 +166,11 @@ logcat with the tag `UnblendTelemetry`.
 | `share_completed`, `copy_completed` | `kind` | A share or a copy ended |
 | `batch_completed` | counts | A batch removal ended |
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
-| `brush_used` | `strokes` | The brushed area was filled |
+| `brush_used` | `strokes`, `kind` | The area marked by hand was filled |
+| `preview_played` | none | A cleaned video was played in the editor |
+| `mark_followed` | `found`, `places` | Looking for a moving mark ended. `found` is the percent of frames, 0 when it failed |
+| `model_download` | `model`, `result` | An AI model download ended. `result` is `done`, `failed` or `no_space` |
+| `area_filled` | `tool`, `engine` | A fill ended. `engine` is `gpu`, `cpu` or `spread` (nearby colours) |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |
 | `paywall_shown` | `source` | Pro plans showed, in the Pro sheet or in the free-saves sheet |
@@ -177,7 +213,6 @@ UNBLEND_SAMPLES=/path/to/images UNBLEND_OUT=/tmp/out ./gradlew :core:test --test
   not set up yet, debug builds simulate them so the flow can be tried. Free saves: 3 a day. Pro plans:
   $1 a month, $7 a year or $15 lifetime.
 - Templates for other AI tools' visible marks.
-- Brushing on video, and an on-device ML inpainting model for large brushed areas.
 
 ## Credits
 

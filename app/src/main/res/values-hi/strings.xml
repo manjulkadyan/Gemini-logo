@@ -72,7 +72,6 @@
     <string name="place_bottom">नीचे</string>
     <string name="place_bottom_right">नीचे दाएं</string>
     <string name="mode_auto">ऑटो</string>
-    <string name="mode_brush">ब्रश</string>
     <string name="mark_found_at">AI निशान मिला, %1$s</string>
     <string name="no_mark_found">कोई जाना-पहचाना AI निशान नहीं मिला</string>
     <string name="match_original">Gemini टेम्पलेट %1$d × %1$d px पर, अपनी असली जगह पर मिला। Unblend ब्लेंड को उलटकर इन पिक्सल को बिल्कुल सही वापस ला सकता है।</string>
@@ -81,7 +80,7 @@
     <string name="match_video">हर फ़्रेम में Gemini टेम्पलेट %1$d × %1$d px पर मिला। Unblend हर फ़्रेम में ब्लेंड को उलटता है और आवाज़ वैसी ही रखता है।</string>
     <string name="match_video_learned">%1$d × %2$d px का एक स्थिर निशान मिला जो वीडियो चलने पर भी अपनी जगह रहता है। Unblend ने फ़्रेम से इसका आकार सीखा और हर फ़्रेम में ब्लेंड को उलटता है, आवाज़ वैसी ही रखते हुए।</string>
     <string name="no_mark_body">Unblend ने अपने जाने-पहचाने निशान हर साइज़ और जगह पर ढूंढे। अगर आपको निशान दिखता है, तो उस पर ब्रश करें और Unblend उसे अनुमान से भर देगा।</string>
-    <string name="no_mark_body_video">Unblend ने जाने-पहचाने निशान और वीडियो चलने पर भी अपनी जगह रहने वाला कोई निशान ढूंढा, पर कुछ नहीं मिला। जिस वीडियो में कैमरा या दृश्य नहीं हिलता, उसमें निशान इस तरह छिप सकता है। ब्रश सिर्फ़ इमेज पर काम करता है।</string>
+    <string name="no_mark_body_video">Unblend ने जाने-पहचाने निशान और वीडियो चलने पर भी अपनी जगह रहने वाला कोई निशान ढूंढा, पर कुछ नहीं मिला। जिस वीडियो में कैमरा या दृश्य नहीं हिलता, उसमें निशान इस तरह छिप सकता है। अगर आपको निशान दिखता है, तो उसे खुद चुनें और Unblend उसे अनुमान से भर देगा।</string>
     <string name="remove_mark">निशान हटाएं</string>
     <string name="spot_n_of_m">जगह %2$d में से %1$d</string>
     <string name="next_spot">अगली जगह</string>
@@ -89,17 +88,36 @@
     <string name="warn_screenshot">यह असली डाउनलोड नहीं, स्क्रीनशॉट लगता है, इसलिए निशान के हल्के हिस्से रह सकते हैं। अगर असली इमेज है, तो उसका इस्तेमाल करें।</string>
     <string name="warn_messenger">यह कॉपी %1$s से आई है, जो इमेज को दोबारा कंप्रेस करता है, इसलिए निशान के हल्के हिस्से रह सकते हैं। हो सके तो असली डाउनलोड का इस्तेमाल करें।</string>
     <string name="warn_jpeg">यह कॉपी लगभग %1$d%% क्वालिटी पर JPEG में दोबारा सेव हुई है, इसलिए निशान के हल्के हिस्से रह सकते हैं। हो सके तो असली डाउनलोड का इस्तेमाल करें।</string>
-    <string name="brush_the_mark">निशान पर ब्रश करें</string>
-    <string name="brush_hint">निशान पर रंग भरें। Unblend सिर्फ़ उतना ही भरता है जितना आप ब्रश करते हैं।</string>
-    <plurals name="brush_strokes">
-        <item quantity="one">%1$d स्ट्रोक, %2$s पिक्सल पर</item>
-        <item quantity="other">%1$d स्ट्रोक, %2$s पिक्सल पर</item>
-    </plurals>
+    <string name="mode_by_hand">हाथ से</string>
+    <string name="mark_by_hand">निशान खुद चुनें</string>
+    <string name="tool_box">बॉक्स</string>
+    <string name="tool_brush">ब्रश</string>
+    <string name="tool_eraser">इरेज़र</string>
+    <string name="box_hint">निशान के चारों ओर बॉक्स खींचें।</string>
+    <string name="brush_hint">निशान पर रंग भरें।</string>
+    <string name="eraser_hint">जो हिस्सा गलती से चुना गया, उसे मिटाएं।</string>
+    <string name="every_frame_hint">Unblend यह हिस्सा हर फ़्रेम में भरता है।</string>
+    <string name="finding_mark">निशान ढूंढा जा रहा है, %d%%</string>
+    <string name="frame_to_mark">किस फ़्रेम पर चुनना है</string>
+    <string name="mark_moves">निशान हिलता है</string>
+    <string name="follow_hint">Unblend इसे बाकी हर फ़्रेम में ढूंढकर वहीं भरता है।</string>
+    <string name="follow_failed">Unblend इस निशान का पीछा नहीं कर सका, इसलिए कुछ नहीं बदला। ऐसा फ़्रेम चुनें जिसमें निशान साफ़ दिखे और बॉक्स उसके पास रखें।</string>
+    <string name="followed_one">वीडियो के %1$d%% हिस्से में निशान मिला</string>
+    <string name="followed_places">वीडियो के %1$d%% हिस्से में, %2$d जगहों पर निशान मिला</string>
+    <string name="followed_gaps">स्लेटी हिस्से नहीं बदले गए। अगर वहां निशान दिखे, तो उस हिस्से का फ़्रेम चुनकर फिर से निशान चुनें।</string>
+    <string name="removed_video_followed_body">निशान का पीछा करके उसे आसपास से भरा गया, इसलिए भरे-भरे बैकग्राउंड पर वह धुंधला दिख सकता है। सेव करने से पहले वीडियो चलाकर देखें।</string>
+    <string name="marked_pixels">चुना गया: %1$s px</string>
+    <string name="fill_marked_area">चुना हिस्सा भरें</string>
+    <string name="marked_everything">पूरी तस्वीर चुनी हुई है। कुछ हिस्सा छोड़ दें, ताकि Unblend उससे भर सके।</string>
+    <string name="play_cleaned">साफ़ वीडियो चलाएं</string>
+    <string name="back_to_compare">तुलना पर वापस जाएं</string>
+    <string name="play">चलाएं</string>
+    <string name="pause">रोकें</string>
+    <string name="play_failed">यह फ़ोन साफ़ वीडियो नहीं चला सका। आप इसे फिर भी सेव कर सकते हैं।</string>
+    <string name="removed_video_marked_body">चुना हुआ हिस्सा हर फ़्रेम में आसपास से भरा गया, इसलिए भरे-भरे या हिलते बैकग्राउंड पर वह धुंधला दिख सकता है। सेव करने से पहले वीडियो चलाकर देखें।</string>
     <string name="brush_size">ब्रश का साइज़</string>
     <string name="brush_px">%d px</string>
     <string name="clear">साफ़ करें</string>
-    <string name="fill_brushed_area">ब्रश किया हिस्सा भरें</string>
-    <string name="brush_video_off">ब्रश सिर्फ़ इमेज पर काम करता है।</string>
     <string name="working">काम हो रहा है</string>
     <string name="removing_video">हटाया जा रहा है, %d%%</string>
     <string name="before">पहले</string>
@@ -113,8 +131,8 @@
     <string name="removed_partly_body">%2$s में से %1$s पिक्सल अनुमान से भरे गए। सेव करने से पहले नीला हिस्सा जांच लें।</string>
     <string name="removed_estimated">अनुमान से भरा</string>
     <string name="removed_estimated_body">%1$s पिक्सल आसपास के हिस्से से अनुमान लगाकर भरे गए। सेव करने से पहले नीला हिस्सा जांच लें।</string>
-    <string name="removed_video_learned_body">Unblend ने इस वीडियो से सीखे आकार से हर फ़्रेम का निशान हटाया, इसलिए भरे-भरे बैकग्राउंड पर हल्के निशान रह सकते हैं। जांचने के लिए सेव की गई कॉपी चलाएं।</string>
-    <string name="removed_video_body">ब्लेंड को उलटकर हर फ़्रेम से निशान हटाया गया। जांचने के लिए सेव की गई कॉपी चलाएं।</string>
+    <string name="removed_video_learned_body">Unblend ने इस वीडियो से सीखे आकार से हर फ़्रेम का निशान हटाया, इसलिए भरे-भरे बैकग्राउंड पर हल्के निशान रह सकते हैं। सेव करने से पहले वीडियो चलाकर जांच लें।</string>
+    <string name="removed_video_body">ब्लेंड को उलटकर हर फ़्रेम से निशान हटाया गया। सेव करने से पहले वीडियो चलाकर जांच लें।</string>
     <string name="legend_exact">बिल्कुल सही वापस लाया</string>
     <string name="legend_estimate">अनुमान से भरा</string>
     <string name="show_changes">बदलाव दिखाएं</string>
@@ -289,6 +307,25 @@
     <string name="leave_body">जो साफ़ की गई कॉपी सेव नहीं हुई हैं, वे इस सूची से हट जाएंगी। आपकी मूल फ़ाइलें गैलरी में रहेंगी।</string>
     <string name="leave">बाहर जाएं</string>
     <string name="leave_stay">यहीं रहें</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">AI फ़िल डाउनलोड करें?</string>
+    <string name="ai_fill_body">AI फ़िल उस जगह के पीछे जो था उसे फिर से बनाता है। इसके लिए एक बार %1$s डाउनलोड करना होगा। उसके बाद यह ऑफ़लाइन चलता है और आपकी फ़ोटो इसी फ़ोन पर रहती हैं।</string>
+    <string name="model_metered">आप मोबाइल डेटा पर हैं, इसलिए इसका शुल्क लग सकता है।</string>
+    <string name="model_failed">डाउनलोड रुक गया। कनेक्शन जांचें और फिर कोशिश करें। यह वहीं से जारी रहेगा जहां रुका था।</string>
+    <string name="model_no_space">फ़ोन में जगह कम है। कुछ जगह खाली करें और फिर कोशिश करें।</string>
+    <string name="model_downloading">डाउनलोड हो रहा है, %1$d%%</string>
+    <string name="model_stop">रोकें</string>
+    <string name="model_download">%1$s डाउनलोड करें</string>
+    <string name="model_retry">फिर कोशिश करें</string>
+    <string name="quick_fill">क्विक फ़िल इस्तेमाल करें</string>
+    <string name="quick_fill_detail">क्विक फ़िल आसपास के रंग फैलाता है। इसमें डाउनलोड नहीं चाहिए, पर बारीकियां धुंधली हो जाती हैं।</string>
+    <string name="ai_models">AI टूल</string>
+    <string name="ai_fill">AI फ़िल</string>
+    <string name="model_not_downloaded">डाउनलोड नहीं है। पाने के लिए टैप करें, %1$s।</string>
+    <string name="model_delete">AI डाउनलोड हटाएं</string>
+    <string name="model_delete_detail">%1$s जगह खाली होगी। आप इन्हें फिर डाउनलोड कर सकते हैं।</string>
+
     <!-- Hidden photo data -->
     <string name="hidden_data">छिपा डेटा</string>
     <string name="see_hidden_data">देखें</string>
