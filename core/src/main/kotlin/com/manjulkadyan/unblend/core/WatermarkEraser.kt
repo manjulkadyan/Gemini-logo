@@ -87,13 +87,13 @@ class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetecto
                     filledCount++
                 }
             }
-            if (filledCount > 0) Inpainter.inpaint(out, mask)
+            if (filledCount > 0) Inpainter.fill(out, mask)
         }
         return Removal(out, changed, filledCount, region, filled)
     }
 
-    /** Fills the brushed [mask] from surrounding pixels. Everything changed is an estimate. */
-    fun eraseMask(source: RgbImage, mask: BooleanArray): Removal {
+    /** Fills the brushed [mask] with [filler]. Everything changed is an estimate. */
+    fun eraseMask(source: RgbImage, mask: BooleanArray, filler: MaskFiller = Inpainter): Removal {
         val out = source.copy()
         var minX = source.width; var minY = source.height; var maxX = -1; var maxY = -1
         var count = 0
@@ -102,7 +102,7 @@ class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetecto
             minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
         }
         if (count == 0) return Removal(out, 0, 0, Region(0, 0, 0, 0), BooleanArray(0))
-        Inpainter.inpaint(out, mask)
+        filler.fill(out, mask)
         val region = Region(minX, minY, maxX - minX + 1, maxY - minY + 1)
         val filled = BooleanArray(region.width * region.height) { i ->
             mask[(region.y + i / region.width) * source.width + region.x + i % region.width]

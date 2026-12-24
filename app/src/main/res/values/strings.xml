@@ -83,7 +83,6 @@
 
     <!-- Editor -->
     <string name="mode_auto">Auto</string>
-    <string name="mode_brush">Brush</string>
     <string name="mark_found_at">AI mark found, %1$s</string>
     <string name="no_mark_found">No known AI mark found</string>
     <string name="match_original">Matched the Gemini template at %1$d × %1$d px, in its original place. Unblend can reverse the blend and restore these pixels exactly.</string>
@@ -92,7 +91,7 @@
     <string name="match_video">Matched the Gemini template at %1$d × %1$d px in every frame. Unblend reverses the blend in each frame and keeps the sound.</string>
     <string name="match_video_learned">Found a still mark of %1$d × %2$d px that stays put while the video moves. Unblend learned its shape from the frames and reverses the blend in each one, keeping the sound.</string>
     <string name="no_mark_body">Unblend looked for the marks it knows, at every size and position. If you can see a mark, brush over it and Unblend fills it by estimate.</string>
-    <string name="no_mark_body_video">Unblend looked for the marks it knows and for any mark that stays put while the video moves, and found none. A video shot without camera or scene movement can hide its mark this way. Brushing works on images only.</string>
+    <string name="no_mark_body_video">Unblend looked for the marks it knows and for any mark that stays put while the video moves, and found none. A video shot without camera or scene movement can hide its mark this way. If you can see a mark, mark it by hand and Unblend fills it by estimate.</string>
     <string name="remove_mark">Remove mark</string>
     <string name="spot_n_of_m">Spot %1$d of %2$d</string>
     <string name="next_spot">Next spot</string>
@@ -100,17 +99,36 @@
     <string name="warn_screenshot">This looks like a screenshot, not the original download, so traces can remain. Use the original if you still have it.</string>
     <string name="warn_messenger">This copy came through %1$s, which re-compresses images, so traces can remain. Use the original download if you can.</string>
     <string name="warn_jpeg">This copy was re-saved as JPEG at about %1$d%% quality, so traces can remain. Use the original download if you can.</string>
-    <string name="brush_the_mark">Brush the mark</string>
-    <string name="brush_hint">Paint over the mark. Unblend fills only what you brush.</string>
-    <plurals name="brush_strokes">
-        <item quantity="one">%1$d stroke over %2$s pixels</item>
-        <item quantity="other">%1$d strokes over %2$s pixels</item>
-    </plurals>
+    <string name="mode_by_hand">By hand</string>
+    <string name="mark_by_hand">Mark it by hand</string>
+    <string name="tool_box">Box</string>
+    <string name="tool_brush">Brush</string>
+    <string name="tool_eraser">Eraser</string>
+    <string name="box_hint">Drag a box around the mark.</string>
+    <string name="brush_hint">Paint over the mark.</string>
+    <string name="eraser_hint">Rub out anything you marked by mistake.</string>
+    <string name="every_frame_hint">Unblend fills this area in every frame.</string>
+    <string name="finding_mark">Finding the mark, %d%%</string>
+    <string name="frame_to_mark">Frame to mark on</string>
+    <string name="mark_moves">The mark moves</string>
+    <string name="follow_hint">Unblend finds it in all other frames and fills it there.</string>
+    <string name="follow_failed">Unblend couldn’t follow this mark, so nothing changed. Try a frame where it shows clearly, and keep the box close to it.</string>
+    <string name="followed_one">Mark found in %1$d%% of the video</string>
+    <string name="followed_places">Mark found in %1$d%% of the video, at %2$d places</string>
+    <string name="followed_gaps">Grey parts were left alone. If the mark shows there, pick a frame in that part and mark it again.</string>
+    <string name="removed_video_followed_body">The mark was followed and filled from its surroundings, so it can look soft over busy backgrounds. Play it before you save.</string>
+    <string name="marked_pixels">Marked: %1$s px</string>
+    <string name="fill_marked_area">Fill marked area</string>
+    <string name="marked_everything">The whole picture is marked. Leave some of it unmarked, so Unblend has something to fill from.</string>
+    <string name="play_cleaned">Play cleaned video</string>
+    <string name="back_to_compare">Back to compare</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="play_failed">This phone couldn’t play the cleaned video. You can still save it.</string>
+    <string name="removed_video_marked_body">The marked area was filled from its surroundings in every frame, so it can look soft over busy or moving backgrounds. Play it before you save.</string>
     <string name="brush_size">Brush size</string>
     <string name="brush_px">%d px</string>
     <string name="clear">Clear</string>
-    <string name="fill_brushed_area">Fill brushed area</string>
-    <string name="brush_video_off">Brushing works on images only.</string>
     <string name="working">Working</string>
     <string name="removing_video">Removing, %d%%</string>
 
@@ -126,8 +144,8 @@
     <string name="removed_partly_body">%1$s of %2$s pixels were filled by estimate. Check the blue area before you save.</string>
     <string name="removed_estimated">Filled by estimate</string>
     <string name="removed_estimated_body">%1$s pixels were filled by estimate from their surroundings. Check the blue area before you save.</string>
-    <string name="removed_video_learned_body">The mark was removed from every frame using the shape Unblend learned from this video, so faint traces can remain on busy backgrounds. Play the saved copy to check it.</string>
-    <string name="removed_video_body">The mark was removed from every frame by reversing the blend. Play the saved copy to check it.</string>
+    <string name="removed_video_learned_body">The mark was removed from every frame using the shape Unblend learned from this video, so faint traces can remain on busy backgrounds. Play it to check before you save.</string>
+    <string name="removed_video_body">The mark was removed from every frame by reversing the blend. Play it to check before you save.</string>
     <string name="legend_exact">Restored exactly</string>
     <string name="legend_estimate">Filled by estimate</string>
     <string name="show_changes">Show changes</string>
@@ -351,4 +369,22 @@
     <string name="faces_blurred_body">The blur can’t be undone in a saved copy. Your original in the gallery still shows the faces.</string>
     <string name="status_faces_blurred">Faces blurred</string>
     <string name="results_faces">%d with only faces blurred</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">Get AI fill?</string>
+    <string name="ai_fill_body">AI fill redraws what was behind the area. It needs a one-time download of %1$s. After that it works offline, and your photos stay on this phone.</string>
+    <string name="model_metered">You’re on mobile data, so your carrier may charge for this.</string>
+    <string name="model_failed">The download stopped. Check your connection and try again. It continues where it stopped.</string>
+    <string name="model_no_space">Not enough free space on this phone. Free some up and try again.</string>
+    <string name="model_downloading">Downloading, %1$d%%</string>
+    <string name="model_stop">Stop</string>
+    <string name="model_download">Download %1$s</string>
+    <string name="model_retry">Try again</string>
+    <string name="quick_fill">Use quick fill</string>
+    <string name="quick_fill_detail">Quick fill spreads nearby colours. It needs no download, but blurs detail.</string>
+    <string name="ai_models">AI tools</string>
+    <string name="ai_fill">AI fill</string>
+    <string name="model_not_downloaded">Not downloaded. Tap to get it, %1$s.</string>
+    <string name="model_delete">Delete AI downloads</string>
+    <string name="model_delete_detail">Frees %1$s. You can download them again.</string>
 </resources>

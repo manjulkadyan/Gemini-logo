@@ -8,3 +8,7 @@
 
 # A compile-time annotation that the newer Play services tasks library refers to.
 -dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
+
+# LiteRT's native code looks these classes up by name, for example to throw LiteRtException when a
+# phone's GPU can't run a model. Without them that error ends the app instead of falling back.
+-keep class com.google.ai.edge.litert.** { *; }

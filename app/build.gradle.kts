@@ -27,12 +27,12 @@ fun key(name: String, fallback: String = ""): String =
 
 android {
     namespace = "com.manjulkadyan.unblend"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.manjulkadyan.unblend"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
 
@@ -100,6 +100,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-base:18.5.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
+    // Runs AI models on the phone with the LiteRT copy in Google Play services, which keeps the
+    // app small. Do not add com.google.ai.edge.litert:litert next to it.
+    implementation("com.google.android.gms:play-services-litert:17.0.0")
+
     // Google Play's in-app review prompt.
     implementation("com.google.android.play:review-ktx:2.0.2")
 
@@ -108,6 +112,8 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")
+    // Plays the cleaned video before it is saved. The transformer already brings it in.
+    implementation("androidx.media3:media3-exoplayer:$media3")
 
     // Firebase: usage events, remote flags and crash reports. No image ever leaves the phone.
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))

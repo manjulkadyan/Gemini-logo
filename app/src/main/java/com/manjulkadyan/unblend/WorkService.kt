@@ -154,6 +154,15 @@ class WorkService : Service() {
         if (nm.areNotificationsEnabled()) runCatching { nm.notify(id, n) }
     }
 
+    /**
+     * Android 15+ allows about six hours of this service a day and crashes the app if it stays
+     * past that. The work itself goes on for as long as the app is kept alive.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()

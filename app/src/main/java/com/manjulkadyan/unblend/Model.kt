@@ -3,10 +3,12 @@ package com.manjulkadyan.unblend
 import android.graphics.Bitmap
 import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.Oval
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.VideoFix
 import java.io.File
 
 enum class Kind { IMAGE, VIDEO }
@@ -43,6 +45,8 @@ class Cleaned(
     val filledMask: BooleanArray,
     /** The area of each blurred face. Not counted in [changed] or [filled], which are about marks. */
     val faces: List<Region> = emptyList(),
+    /** What was done to every frame. Null for an image. */
+    val fix: VideoFix? = null,
 ) {
     /** True when faces were blurred and no mark was removed yet. */
     val facesOnly: Boolean get() = faces.isNotEmpty() && changed == 0
@@ -112,8 +116,24 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
+/** The sheet that offers to download an AI model, and shows the download. */
+data class ModelRequest(
+    val model: AiModel,
+    val state: State = State.ASK,
+    val progress: Float = 0f,
+    /** Mobile data or another connection that may cost money. */
+    val metered: Boolean = false,
+    /** The tool can also work without the model, with a simpler result. */
+    val hasQuick: Boolean = false,
+) {
+    enum class State { ASK, DOWNLOADING, FAILED, NO_SPACE }
+}
+
 enum class EditMode { AUTO, BRUSH, FACES }
-enum class EditView { EDIT, COMPARE, CHANGES }
+enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
+
+/** What a finger draws in brush mode. */
+enum class MarkTool { BOX, BRUSH, ERASER }
 
 /** A face in the editor. Only the ones that are [on] get blurred. */
 data class FaceSpot(val oval: Oval, val on: Boolean = true, val drawn: Boolean = false)
@@ -128,9 +148,13 @@ data class EditorState(
     val index: Int = 0,
     val mode: EditMode = EditMode.AUTO,
     val view: EditView = EditView.EDIT,
-    val strokes: List<List<Pair<Float, Float>>> = emptyList(),
+    val tool: MarkTool = MarkTool.BRUSH,
+    /** What was drawn by hand and not filled yet, oldest first. */
+    val shapes: List<MarkShape> = emptyList(),
+    /** Shapes taken back with undo, latest last. */
+    val undoneShapes: List<MarkShape> = emptyList(),
     val brushPx: Float = 32f,
-    val brushedPixels: Int = 0,
+    val markedPixels: Int = 0,
     val showMark: Boolean = true,
     /** Faces in the current version, null until they are looked for. */
     val faces: List<FaceSpot>? = null,
@@ -140,12 +164,19 @@ data class EditorState(
     val facesFailed: Boolean = false,
     val working: Boolean = false,
     val progress: Float? = null,
+    /** Videos: time of the frame on show, in microseconds from the start. */
+    val frameTimeUs: Long = 0,
+    /** Videos: the marked thing moves, so find it in every frame before filling. */
+    val follow: Boolean = false,
+    /** True while a moving mark is being looked for, before the video is cleaned. */
+    val finding: Boolean = false,
 ) {
     val current: Version? get() = versions.getOrNull(index)
     val original: Version? get() = versions.firstOrNull()
     val facesOn: Int get() = faces.orEmpty().count { it.on }
-    val canUndo: Boolean get() = index > 0 && !working
-    val canRedo: Boolean get() = index < versions.size - 1 && !working
+    /** Undo takes back drawn shapes first, then whole edits. */
+    val canUndo: Boolean get() = (shapes.isNotEmpty() || index > 0) && !working
+    val canRedo: Boolean get() = (undoneShapes.isNotEmpty() || index < versions.size - 1) && !working
 }
 
 data class BatchState(
