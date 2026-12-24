@@ -312,4 +312,34 @@
     <string name="model_not_downloaded">Chưa tải. Nhấn để tải, %1$s.</string>
     <string name="model_delete">Xóa dữ liệu AI đã tải</string>
     <string name="model_delete_detail">Giải phóng %1$s. Bạn có thể tải lại.</string>
+
+    <!-- Hidden photo data -->
+    <string name="hidden_data">Dữ liệu ẩn</string>
+    <string name="see_hidden_data">Xem</string>
+    <string name="holds_location_camera">Ảnh này chứa vị trí và dữ liệu máy ảnh</string>
+    <string name="holds_location">Ảnh này chứa vị trí chụp</string>
+    <string name="holds_camera">Ảnh này chứa dữ liệu máy ảnh</string>
+    <string name="holds_other">Ảnh này chứa dữ liệu ẩn</string>
+    <string name="hidden_data_intro">%1$s chứa dữ liệu không nhìn thấy được trong ảnh. Bất kỳ ai nhận tệp gốc đều có thể đọc.</string>
+    <string name="hidden_data_none">Không tìm thấy vị trí hay dữ liệu máy ảnh</string>
+    <string name="hidden_data_none_body">Unblend đã tìm vị trí, thông tin máy ảnh, ngày và tác giả trong tệp này nhưng không thấy.</string>
+    <string name="hidden_data_copy_note">Bản sao bạn lưu hoặc chia sẻ từ Unblend là tệp mới, không có dữ liệu này. Bản sao cũng không giữ Thông tin xác thực nội dung. Ảnh gốc vẫn giữ nguyên và vẫn còn dữ liệu này.</string>
+    <string name="save_without_data">Lưu không kèm dữ liệu này</string>
+    <string name="data_location">Vị trí</string>
+    <string name="data_taken">Ngày chụp</string>
+    <string name="data_camera">Máy ảnh</string>
+    <string name="data_lens">Ống kính</string>
+    <string name="data_settings">Thông số chụp</string>
+    <string name="data_serial">Số sê-ri máy ảnh</string>
+    <string name="data_author">Tác giả</string>
+    <string name="data_software">Phần mềm</string>
+    <string name="data_description">Mô tả</string>
+    <string name="location_hidden">Ảnh này có vị trí nhưng Android đã ẩn khỏi Unblend.</string>
+    <string name="location_pick_again">Chọn lại ảnh để xem vị trí</string>
+    <string name="location_other_photo">Đó là ảnh khác. Hãy chọn đúng ảnh này để xem vị trí.</string>
+    <string name="location_not_shared">Vị trí chưa được chia sẻ. Hãy bật vị trí trong trình chọn rồi chọn lại ảnh.</string>
+    <string name="left_out_location_camera">Bản sao đã lưu không có vị trí và dữ liệu máy ảnh</string>
+    <string name="left_out_location">Bản sao đã lưu không có vị trí</string>
+    <string name="left_out_camera">Bản sao đã lưu không có dữ liệu máy ảnh</string>
+    <string name="left_out_other">Bản sao đã lưu không có dữ liệu ẩn</string>
 </resources>

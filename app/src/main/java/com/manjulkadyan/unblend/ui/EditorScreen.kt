@@ -103,6 +103,9 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
             title = middleEllipsis(item?.name ?: "", 24),
             navigation = { UbIconButton(R.drawable.ic_back, stringResource(R.string.back), { vm.back() }) },
             actions = {
+                if (item?.kind == Kind.IMAGE) {
+                    UbIconButton(R.drawable.ic_info, stringResource(R.string.hidden_data), { vm.openPhotoData(id) })
+                }
                 UbIconButton(R.drawable.ic_undo, stringResource(R.string.undo), vm::undo, enabled = e?.canUndo == true)
                 UbIconButton(R.drawable.ic_redo, stringResource(R.string.redo), vm::redo, enabled = e?.canRedo == true)
             },
@@ -498,6 +501,7 @@ private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
         }
         Text(text, style = Ub.type.bodySm, color = c.inkMuted)
         SourceWarning(item)
+        HiddenDataLine(vm, item)
         if (item.keptOriginal) {
             Spacer(Modifier.height(Space.s))
             StatusLine(R.drawable.ic_alert, stringResource(R.string.kept_original_short), c.mark)
@@ -527,6 +531,7 @@ private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
             stringResource(if (item.kind == Kind.VIDEO) R.string.no_mark_body_video else R.string.no_mark_body),
             style = Ub.type.bodySm, color = c.inkMuted,
         )
+        HiddenDataLine(vm, item)
         Spacer(Modifier.height(Space.m))
         PrimaryButton(stringResource(R.string.mark_by_hand), { vm.setMode(EditMode.BRUSH) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_brush)
     }
@@ -677,6 +682,7 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         ExactBadge(exactShare(cleaned.changed, cleaned.filled))
     }
     SourceWarning(item)
+    HiddenDataLine(vm, item, removed = true)
     if (e.view == EditView.CHANGES) {
         Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.CenterVertically) {

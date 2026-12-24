@@ -21,6 +21,7 @@ import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.MarkedArea
 import com.manjulkadyan.unblend.core.MovingArea
+import com.manjulkadyan.unblend.core.PhotoLocation
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
@@ -123,6 +124,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * saves. Files and not [Cleaned] objects, since looking at another frame of a video makes a new one.
      */
     private val exported = HashSet<File>()
+
+    /** Photos already saved without their hidden data. A second copy of one is free. */
+    private val savedWithoutData = HashSet<Long>()
+    /** True while a copy without hidden data is being written. */
+    var savingWithoutData by mutableStateOf(false); private set
 
     private var batchJob: Job? = null
     private var editorJob: Job? = null
@@ -240,6 +246,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val thumb = ImageIo.thumbnail(bmp, 192)
         val out = item.copy(
             width = bmp.width, height = bmp.height, bytes = bytes, thumb = thumb, source = source,
+            photo = PhotoDataIo.read(context.contentResolver, item.uri),
             scan = if (all.isNotEmpty()) Scan.Found(all[0], all) else Scan.NotFound,
         )
         if (thumb !== bmp) bmp.recycle()
@@ -883,11 +890,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Counts [c] against the free saves the first time it leaves the app. */
     private fun spend(c: Cleaned) {
-        if (exported.add(c.file)) {
-            prefs.countSave()
-            prefs.totalExports = prefs.totalExports + 1
-            refreshQuota()
-        }
+        if (exported.add(c.file)) countExport()
+    }
+
+    private fun countExport() {
+        prefs.countSave()
+        prefs.totalExports = prefs.totalExports + 1
+        refreshQuota()
     }
 
     fun refreshQuota() {
@@ -917,6 +926,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Export.SAVE -> save(req)
             Export.SHARE -> req.ids.firstOrNull()?.let(::share)
             Export.COPY -> req.ids.firstOrNull()?.let(::copy)
+            Export.SAVE_WITHOUT_DATA -> req.ids.firstOrNull()?.let(::saveWithoutData)
         }
     }
 
@@ -1017,6 +1027,77 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun retry(req: SaveRequest) {
         snack = null
         perform(req)
+    }
+
+    // Hidden photo data ---------------------------------------------------------
+
+    fun openPhotoData(id: Long) {
+        Telemetry.event(Ev.HIDDEN_DATA_OPENED)
+        navigate(Screen.PhotoData(id))
+    }
+
+    /** Takes the location from [uri], the same photo picked again with its location kept. */
+    fun readLocationFrom(id: Long, uri: Uri) {
+        val item = item(id) ?: return
+        viewModelScope.launch {
+            val (size, data) = withContext(Dispatchers.IO) {
+                ImageIo.fileSize(context.contentResolver, uri) to PhotoDataIo.read(context.contentResolver, uri)
+            }
+            // Android blanks the location in place, so both reads of one photo have the same size.
+            if (size != item.bytes) {
+                snack = Snack.Message(R.string.location_other_photo)
+            } else if (data.location is PhotoLocation.At) {
+                replace(id) { it.copy(photo = data) }
+            } else {
+                snack = Snack.Message(R.string.location_not_shared)
+            }
+        }
+    }
+
+    /**
+     * Saves a copy without location or camera data. With a mark already removed this is a normal
+     * save. Without one, the original picture is written as a new file. Uses a free save.
+     */
+    fun saveWithoutData(id: Long) {
+        val item = item(id) ?: return
+        savingOnReward = false
+        if (item.cleaned != null) return requestSave(listOf(id))
+        if (item.kind != Kind.IMAGE || savingWithoutData) return
+        val req = SaveRequest(listOf(id), format, Export.SAVE_WITHOUT_DATA)
+        val costs = !pro && id !in savedWithoutData
+        if (costs && prefs.savesLeftToday() <= 0) return showFreeLimit(req)
+        savingWithoutData = true
+        viewModelScope.launch {
+            try {
+                val jpeg = when (req.format) {
+                    // HEIC can't be written here, and as PNG a camera photo would be huge.
+                    FormatPref.SAME -> item.isJpeg || item.mime == "image/heic" || item.mime == "image/heif"
+                    FormatPref.JPEG -> true
+                    FormatPref.PNG -> false
+                }
+                val name = ImageIo.outputName(item.name, naming == NamePref.SUFFIX, if (jpeg) "jpg" else "png")
+                val uri = withContext(Dispatchers.IO) {
+                    heavy.withPermit {
+                        val bmp = ImageIo.decode(context.contentResolver, item.uri)
+                        try { ImageIo.saveImage(context, bmp, name, jpeg) } finally { bmp.recycle() }
+                    }
+                }
+                if (savedWithoutData.add(id)) countExport()
+                waiting = waiting - id
+                limitBatch = emptyList()
+                snack = Snack.Saved(1, ImageIo.IMAGE_DIR, uri, "image/*")
+                Telemetry.event(Ev.HIDDEN_DATA_SAVED, "location" to item.photo.hasLocation)
+                maybeAskReview()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val full = e.message?.let { "ENOSPC" in it || "No space" in it } == true
+                Telemetry.event(Ev.SAVE_FAILED, "reason" to if (full) "storage_full" else if (e is IOException) "io" else "other")
+                snack = Snack.SaveFailed(item.name, full, item.bytes, req)
+            } finally {
+                savingWithoutData = false
+            }
+        }
     }
 
     // Share and copy ------------------------------------------------------------
@@ -1216,7 +1297,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun limitSource(req: SaveRequest) = when (req.action) {
-        Export.SAVE -> PaywallSource.SAVE_LIMIT
+        Export.SAVE, Export.SAVE_WITHOUT_DATA -> PaywallSource.SAVE_LIMIT
         Export.SHARE -> PaywallSource.SHARE_LIMIT
         Export.COPY -> PaywallSource.COPY_LIMIT
     }

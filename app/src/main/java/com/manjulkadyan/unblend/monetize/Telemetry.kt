@@ -134,6 +134,8 @@ object Ev {
     const val COMPARE_OPENED = "compare_opened"
     const val SHOW_CHANGES_OPENED = "show_changes_opened"
     const val UNDO = "undo"
+    const val HIDDEN_DATA_OPENED = "hidden_data_opened"
+    const val HIDDEN_DATA_SAVED = "hidden_data_saved"
     const val UPSELL_SHOWN = "upsell_shown"
 }
 
