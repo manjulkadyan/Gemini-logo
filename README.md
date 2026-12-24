@@ -94,7 +94,7 @@ gets a slightly wider edge and goes to `fillMask`.
 
 ## Build
 
-Requires JDK 17 and the Android SDK (API 35).
+Requires JDK 17 and the Android SDK (API 36).
 
 ```bash
 ./gradlew :core:test          # engine tests (no Android SDK needed)
