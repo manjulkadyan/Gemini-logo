@@ -8,20 +8,24 @@ import kotlin.math.min
  * (a membrane fill on an image pyramid). Fast enough for brush strokes on a phone
  * and fully offline. Best on small areas such as logos, text and specks.
  */
-object Inpainter {
+object Inpainter : MaskFiller {
 
-    /** Replaces every pixel where [mask] is true. [mask] has one entry per pixel. */
-    fun inpaint(image: RgbImage, mask: BooleanArray) {
+    /** Areas that fit together in a square of this side are filled in one crop. */
+    private const val AREA_ROOM = 256
+
+    override fun fill(image: RgbImage, mask: BooleanArray) {
         require(mask.size == image.pixels.size) { "Mask does not match image" }
         val w = image.width
         val h = image.height
-        var minX = w; var minY = h; var maxX = -1; var maxY = -1
-        for (y in 0 until h) for (x in 0 until w) if (mask[y * w + x]) {
-            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
-        }
-        if (maxX < 0) return
+        // One crop per separate area, so marks in two corners do not need the whole photo as floats.
+        for (area in MaskAreas.find(mask, w, h, AREA_ROOM)) fillArea(image, mask, area)
+    }
 
-        // Work only on the masked bounding box plus a ring of known context.
+    /** Works only on [area] plus a ring of known context. Masked pixels of other areas stay unknown. */
+    private fun fillArea(image: RgbImage, mask: BooleanArray, area: Region) {
+        val w = image.width
+        val h = image.height
+        val minX = area.x; val minY = area.y; val maxX = area.right - 1; val maxY = area.bottom - 1
         val pad = max(8, max(maxX - minX, maxY - minY) / 2)
         val x0 = max(0, minX - pad); val y0 = max(0, minY - pad)
         val x1 = min(w - 1, maxX + pad); val y1 = min(h - 1, maxY + pad)
@@ -39,7 +43,7 @@ object Inpainter {
         }
         if (m.all { it }) return
 
-        fill(arrayOf(r, g, b), m, rw, rh)
+        diffuse(arrayOf(r, g, b), m, rw, rh)
 
         for (y in 0 until rh) for (x in 0 until rw) {
             val i = y * rw + x
@@ -50,7 +54,8 @@ object Inpainter {
         }
     }
 
-    private fun fill(ch: Array<FloatArray>, mask: BooleanArray, w: Int, h: Int) {
+    /** Spreads the known values of each channel smoothly into the cells where [mask] is true. */
+    internal fun diffuse(ch: Array<FloatArray>, mask: BooleanArray, w: Int, h: Int) {
         if (mask.none { it }) return
         if (w <= 4 || h <= 4) {
             seedWithMean(ch, mask)
@@ -79,7 +84,7 @@ object Inpainter {
         if (childMask.all { it }) {
             seedWithMean(ch, mask)
         } else {
-            fill(child, childMask, sw, sh)
+            diffuse(child, childMask, sw, sh)
             for (y in 0 until h) for (x in 0 until w) {
                 val i = y * w + x
                 if (!mask[i]) continue

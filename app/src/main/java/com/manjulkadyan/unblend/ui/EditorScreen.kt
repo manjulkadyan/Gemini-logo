@@ -465,11 +465,16 @@ private fun ModeSwitch(vm: MainViewModel, e: EditorState) {
 
 /** Progress of the removal that is running, if any. */
 @Composable
-private fun WorkingLine(e: EditorState) {
+private fun WorkingLine(video: Boolean, e: EditorState) {
     if (!e.working) return
     val p = e.progress
     Text(
-        if (p != null) stringResource(if (e.finding) R.string.finding_mark else R.string.removing_video, (p * 100).roundToInt()) else stringResource(R.string.working),
+        when {
+            // Filling an image takes a moment only, so the bar is enough.
+            p == null || !video -> stringResource(R.string.working)
+            e.finding -> stringResource(R.string.finding_mark, (p * 100).roundToInt())
+            else -> stringResource(R.string.removing_video, (p * 100).roundToInt())
+        },
         style = Ub.type.caption, color = Ub.colors.inkMuted,
     )
     Spacer(Modifier.height(Space.xs))
@@ -509,7 +514,7 @@ private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
             }
         }
         Spacer(Modifier.height(Space.m))
-        WorkingLine(e)
+        WorkingLine(item.kind == Kind.VIDEO, e)
         Row(verticalAlignment = Alignment.CenterVertically) {
             UbIconButton(R.drawable.ic_compare, stringResource(R.string.compare), vm::toggleMarkOverlay, toggled = !e.showMark)
             Spacer(Modifier.width(Space.s))
@@ -567,7 +572,7 @@ private fun BrushPanel(vm: MainViewModel, item: Item, e: EditorState) {
         )
         Spacer(Modifier.height(Space.s))
     }
-    WorkingLine(e)
+    WorkingLine(item.kind == Kind.VIDEO, e)
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         SecondaryButton(stringResource(R.string.clear), vm::clearShapes, Modifier.weight(1f), enabled = e.shapes.isNotEmpty() && !e.working)
         PrimaryButton(stringResource(R.string.fill_marked_area), vm::fillMarked, Modifier.weight(1.4f), enabled = e.markedPixels > 0 && !e.working)

@@ -98,6 +98,19 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
+/** The sheet that offers to download an AI model, and shows the download. */
+data class ModelRequest(
+    val model: AiModel,
+    val state: State = State.ASK,
+    val progress: Float = 0f,
+    /** Mobile data or another connection that may cost money. */
+    val metered: Boolean = false,
+    /** The tool can also work without the model, with a simpler result. */
+    val hasQuick: Boolean = false,
+) {
+    enum class State { ASK, DOWNLOADING, FAILED, NO_SPACE }
+}
+
 enum class EditMode { AUTO, BRUSH }
 enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
 
