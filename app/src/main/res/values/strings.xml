@@ -123,7 +123,7 @@
     <string name="removed_exactly">Mark removed exactly</string>
     <string name="removed_exactly_body">%1$s pixels restored by reversing the blend. Nothing was guessed.</string>
     <string name="removed_partly">Mark removed, partly by estimate</string>
-    <string name="removed_partly_body">This copy was resized, so %1$s of %2$s pixels were filled by estimate. Check the blue area before you save.</string>
+    <string name="removed_partly_body">%1$s of %2$s pixels were filled by estimate. Check the blue area before you save.</string>
     <string name="removed_estimated">Filled by estimate</string>
     <string name="removed_estimated_body">%1$s pixels were filled by estimate from their surroundings. Check the blue area before you save.</string>
     <string name="removed_video_learned_body">The mark was removed from every frame using the shape Unblend learned from this video, so faint traces can remain on busy backgrounds. Play the saved copy to check it.</string>
@@ -169,7 +169,7 @@
     <string name="crop_story_detail">Centre crop for a story or WhatsApp status.</string>
     <string name="crop_phone_detail">Centre crop to this phone’s screen, for a wallpaper.</string>
     <string name="provenance_title">This image is still AI-made</string>
-    <string name="provenance_body">Unblend removes only the visible mark. SynthID and Content Credentials stay in the file. Where a platform or the law asks, label it as AI-generated.</string>
+    <string name="provenance_body">Unblend removes only the visible mark. It doesn’t remove SynthID. The saved copy doesn’t keep the original’s Content Credentials. Where a platform or the law asks, label it as AI-generated.</string>
 
     <!-- Progress and results -->
     <string name="removing_marks">Removing marks</string>
@@ -269,7 +269,7 @@
     <string name="format_png" translatable="false">PNG</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="what_unblend_changes">What Unblend changes</string>
-    <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It leaves invisible watermarks, such as SynthID, and Content Credentials in the file. Everything runs on this phone, and no image is uploaded.</string>
+    <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It doesn’t remove invisible watermarks, such as SynthID. A saved copy is a new file, so it doesn’t keep the original’s Content Credentials. Everything runs on this phone, and no image is uploaded.</string>
     <string name="unblend_pro">Unblend Pro</string>
     <string name="pro_row_body">No ads and no daily limit. From %1$s a month.</string>
     <string name="pro_active">Pro is active. No ads and no daily limit.</string>
@@ -318,4 +318,9 @@
     <string name="upsell_last_free">That was today’s last free save. Pro saves with no limit.</string>
     <string name="upsell_batch">Saving many at once? Pro has no daily limit and no ads.</string>
     <string name="see_pro">See Pro</string>
+    <!-- Leaving the file list -->
+    <string name="leave_title">Leave without saving?</string>
+    <string name="leave_body">Cleaned copies you haven’t saved will be removed from this list. Your originals stay in the gallery.</string>
+    <string name="leave">Leave</string>
+    <string name="leave_stay">Stay</string>
 </resources>

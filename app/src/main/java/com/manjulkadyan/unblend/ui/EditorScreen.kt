@@ -515,6 +515,8 @@ private fun BrushPanel(vm: MainViewModel, e: EditorState) {
 private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
     val cleaned = e.current?.cleaned ?: return
+    // Keeps the brush in reach after a removal, to touch up what it left behind.
+    if (item.kind == Kind.IMAGE) ModeSwitch(vm, item, e)
     val (icon, title) = when (cleaned.method) {
         Removal.Method.EXACT -> R.drawable.ic_check to stringResource(R.string.removed_exactly)
         Removal.Method.PARTLY_ESTIMATED -> R.drawable.ic_estimate to stringResource(R.string.removed_partly)

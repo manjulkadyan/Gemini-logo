@@ -40,6 +40,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.min
 
@@ -53,6 +54,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
     private val heavy = Semaphore(1)
     private var nextId = 1L
+    /** Numbers the cached copies. Each edit gets its own file, so undo never points at a newer one. */
+    private val nextCopy = AtomicLong(1)
 
     var items by mutableStateOf(listOf<Item>()); private set
     var backStack by mutableStateOf(listOf<Screen>(Screen.Home)); private set
@@ -73,6 +76,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Free saves left today. [Int.MAX_VALUE] for Pro. */
     var savesLeft by mutableStateOf(prefs.savesLeftToday()); private set
     var snack by mutableStateOf<Snack?>(null); private set
+    /** The "Leave without saving?" sheet is open. */
+    var confirmLeave by mutableStateOf(false); private set
 
     var theme by mutableStateOf(prefs.theme); private set
     var format by mutableStateOf(prefs.format); private set
@@ -124,6 +129,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back(): Boolean {
+        if (screen == Screen.Queue) {
+            leaveQueue()
+            return true
+        }
         if (backStack.size <= 1) return false
         val leaving = backStack.last()
         backStack = backStack.dropLast(1)
@@ -138,7 +147,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshQuota()
     }
 
+    /** Goes from the file list to Home. Asks first when cleaned copies would be lost. */
+    fun leaveQueue() {
+        val unsaved = items.any { val c = it.cleaned; c != null && c !in exported }
+        if (unsaved || batch?.running == true) confirmLeave = true else closeQueue()
+    }
+
+    fun stayInQueue() { confirmLeave = false }
+
     fun closeQueue() {
+        confirmLeave = false
         batchJob?.cancel()
         batch = null
         items = emptyList()
@@ -339,8 +357,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val e = editor ?: return
         if (index !in e.versions.indices || e.working) return
         val v = e.versions[index]
-        editor = e.copy(index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT, strokes = emptyList(), brushedPixels = 0)
-        replace(e.id) { it.copy(cleaned = v.cleaned) }
+        editor = e.copy(
+            index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
+            mode = if (v.cleaned != null) EditMode.AUTO else e.mode, strokes = emptyList(), brushedPixels = 0,
+        )
+        setCleaned(e.id, v.cleaned)
+    }
+
+    /** A different version is not the one that was saved, so the "Saved" note goes away. */
+    private fun setCleaned(id: Long, c: Cleaned?) = replace(id) {
+        if (it.cleaned === c) it else it.copy(cleaned = c, savedUri = null)
     }
 
     fun removeMark() {
@@ -362,7 +388,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                     .let { c -> Version(withContext(Dispatchers.Default) { cleanedPreview(item, base.image, c) }, c) }
                 else withContext(Dispatchers.Default) {
-                    heavy.withPermit { removeImage(item, base.image, item.detection!!, e.versions.size) }
+                    heavy.withPermit { removeImage(item, base.image, item.detection!!) }
                 }
             }
             videoDone = result.isSuccess
@@ -391,21 +417,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val kept = e.versions.take(e.index + 1)
         // Drop the redo branch, and cap memory by trimming the oldest edits but never the original.
         var list = kept + v
-        while (list.size > MAX_VERSIONS) list = listOf(list[0]) + list.drop(2)
+        val bytes = v.image.width.toLong() * v.image.height * 4
+        val cap = (HISTORY_BYTES / bytes.coerceAtLeast(1)).coerceIn(MIN_VERSIONS.toLong(), MAX_VERSIONS.toLong())
+        while (list.size > cap) list = listOf(list[0]) + list.drop(2)
         editor = e.copy(
             versions = list, index = list.size - 1, view = EditView.COMPARE, working = false, progress = null,
             strokes = emptyList(), brushedPixels = 0,
         )
-        replace(e.id) { it.copy(cleaned = v.cleaned) }
+        setCleaned(e.id, v.cleaned)
     }
 
     /** Removes the mark, or returns null when the result would look worse than [base]. */
-    private fun removeImage(item: Item, base: Bitmap, d: Detection, n: Int): Version? {
+    private fun removeImage(item: Item, base: Bitmap, d: Detection): Version? {
         val input = ImageIo.toRgb(base)
         val removal = eraser.remove(input, d)
         if (RemovalCheck.assess(input, removal.image, d).worse) return null
         val bmp = ImageIo.toBitmap(removal.image)
-        val file = ImageIo.writeCache(context, "item${item.id}_v$n", bmp)
+        val file = ImageIo.writeCache(context, "item${item.id}_v${nextCopy.getAndIncrement()}", bmp)
         return Version(bmp, Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled))
     }
 
@@ -464,7 +492,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val mask = BrushMask.rasterize(e.strokes, e.brushPx / 2f, base.image.width, base.image.height)
                         val removal = eraser.eraseMask(ImageIo.toRgb(base.image), mask)
                         val bmp = ImageIo.toBitmap(removal.image)
-                        val file = ImageIo.writeCache(context, "item${e.id}_v${e.versions.size}", bmp)
+                        val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
                         val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
                         Version(bmp, merge(base.cleaned, brushed, base.image.width))
                     }.getOrNull()
@@ -553,7 +581,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } else withContext(Dispatchers.Default) {
                         heavy.withPermit {
                             val bmp = ImageIo.decode(context.contentResolver, item.uri)
-                            val v = removeImage(item, bmp, d!!, 1)
+                            val v = removeImage(item, bmp, d!!)
                             bmp.recycle()
                             v?.image?.recycle()
                             v?.cleaned
@@ -1192,6 +1220,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val MAX_VERSIONS = 5
+        /** The original, the step before and the current one always stay. */
+        const val MIN_VERSIONS = 3
+        /** Memory for the undo history. A 4096 px image takes 64 MB a step. */
+        const val HISTORY_BYTES = 200L * 1024 * 1024
         const val REVIEW_AFTER = 3
         const val UPSELL_BATCH_SIZE = 3
     }

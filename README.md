@@ -20,8 +20,10 @@ An Android app that takes the visible AI mark off images and videos, fully offli
 - **Free and Pro.** Free users get a daily number of saves, can watch a rewarded ad for one more
   save, and see ads. Unblend Pro (RevenueCat) removes the daily limit and all ads.
 
-Only the visible mark is touched. Invisible SynthID watermarks and C2PA Content Credentials stay in the
-file on purpose, and the app tells people the image is still AI-made before their first save.
+Only the visible mark is targeted. The app does not try to remove invisible SynthID watermarks, and it
+tells people the image is still AI-made before their first save. A saved image is encoded again as a new
+file, so it does not keep the original's metadata: C2PA Content Credentials, EXIF (location, camera,
+date) and the rest.
 
 ## Screens
 

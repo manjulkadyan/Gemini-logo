@@ -98,7 +98,7 @@ fun UnblendApp(vm: MainViewModel) {
         vm.interstitialShown()
     }
 
-    BackHandler(enabled = vm.backStack.size > 1) { vm.back() }
+    BackHandler(enabled = vm.backStack.size > 1 || vm.screen == Screen.Queue) { vm.back() }
 
     // Compose gives the first button focus when a screen opens, which draws a grey box.
     // Clear it on touch screens. A keyboard or D-pad still moves focus as usual.
@@ -125,6 +125,7 @@ fun UnblendApp(vm: MainViewModel) {
     vm.saveSheet?.let { SaveSheet(vm, it) }
     vm.freeLimit?.let { FreeLimitSheet(vm, it) }
     if (vm.proSheet) ProSheet(vm)
+    if (vm.confirmLeave) LeaveSheet(vm)
 }
 
 @Composable

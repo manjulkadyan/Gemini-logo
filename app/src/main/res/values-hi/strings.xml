@@ -110,7 +110,7 @@
     <string name="removed_exactly">निशान बिल्कुल सही हटाया</string>
     <string name="removed_exactly_body">ब्लेंड को उलटकर %1$s पिक्सल वापस लाए गए। कुछ भी अंदाज़े से नहीं भरा गया।</string>
     <string name="removed_partly">निशान हटाया, कुछ हिस्सा अनुमान से</string>
-    <string name="removed_partly_body">इस कॉपी का साइज़ बदला गया था, इसलिए %2$s में से %1$s पिक्सल अनुमान से भरे गए। सेव करने से पहले नीला हिस्सा जांच लें।</string>
+    <string name="removed_partly_body">%2$s में से %1$s पिक्सल अनुमान से भरे गए। सेव करने से पहले नीला हिस्सा जांच लें।</string>
     <string name="removed_estimated">अनुमान से भरा</string>
     <string name="removed_estimated_body">%1$s पिक्सल आसपास के हिस्से से अनुमान लगाकर भरे गए। सेव करने से पहले नीला हिस्सा जांच लें।</string>
     <string name="removed_video_learned_body">Unblend ने इस वीडियो से सीखे आकार से हर फ़्रेम का निशान हटाया, इसलिए भरे-भरे बैकग्राउंड पर हल्के निशान रह सकते हैं। जांचने के लिए सेव की गई कॉपी चलाएं।</string>
@@ -154,7 +154,7 @@
     <string name="crop_story_detail">स्टोरी या WhatsApp स्टेटस के लिए बीच का हिस्सा क्रॉप।</string>
     <string name="crop_phone_detail">वॉलपेपर के लिए इस फ़ोन की स्क्रीन जितना बीच का हिस्सा क्रॉप।</string>
     <string name="provenance_title">यह इमेज अब भी AI से बनी है</string>
-    <string name="provenance_body">Unblend सिर्फ़ दिखने वाला निशान हटाता है। SynthID और Content Credentials फ़ाइल में रहते हैं। जहां प्लेटफ़ॉर्म या कानून कहे, वहां इसे AI से बनी इमेज बताएं।</string>
+    <string name="provenance_body">Unblend सिर्फ़ दिखने वाला निशान हटाता है। यह SynthID नहीं हटाता। सेव की गई कॉपी में मूल फ़ाइल के Content Credentials नहीं रहते। जहां प्लेटफ़ॉर्म या कानून कहे, वहां इसे AI से बनी इमेज बताएं।</string>
     <string name="removing_marks">निशान हटाए जा रहे हैं</string>
     <string name="progress_note">सब कुछ इसी फ़ोन पर होता है। आप यह स्क्रीन छोड़कर वापस आ सकते हैं।</string>
     <string name="status_removing">हटाया जा रहा है</string>
@@ -238,7 +238,7 @@
     <string name="clear_recent">हाल के नतीजे साफ़ करें</string>
     <string name="clear_recent_detail">होम स्क्रीन की सूची हटाता है। सेव की गई कॉपी गैलरी में रहती हैं।</string>
     <string name="what_unblend_changes">Unblend क्या बदलता है</string>
-    <string name="what_unblend_changes_body">Unblend वह दिखने वाला निशान हटाता है जो AI ऐप इमेज पर लगाता है। SynthID जैसे न दिखने वाले वॉटरमार्क और Content Credentials फ़ाइल में ही रहते हैं। सब कुछ इसी फ़ोन पर होता है और कोई इमेज अपलोड नहीं होती।</string>
+    <string name="what_unblend_changes_body">Unblend वह दिखने वाला निशान हटाता है जो AI ऐप इमेज पर लगाता है। यह SynthID जैसे न दिखने वाले वॉटरमार्क नहीं हटाता। सेव की गई कॉपी नई फ़ाइल होती है, इसलिए उसमें मूल फ़ाइल के Content Credentials नहीं रहते। सब कुछ इसी फ़ोन पर होता है और कोई इमेज अपलोड नहीं होती।</string>
     <string name="unblend_pro">Unblend Pro</string>
     <string name="pro_row_body">कोई विज्ञापन नहीं और कोई रोज़ की सीमा नहीं। %1$s हर महीने से।</string>
     <string name="pro_active">Pro चालू है। कोई विज्ञापन नहीं और कोई रोज़ की सीमा नहीं।</string>
@@ -284,4 +284,9 @@
     <string name="upsell_last_free">यह आज का आखिरी मुफ़्त सेव था। Pro में सेव की कोई सीमा नहीं है।</string>
     <string name="upsell_batch">एक साथ कई फ़ाइलें सेव कर रहे हैं? Pro में न रोज़ की सीमा है, न विज्ञापन।</string>
     <string name="see_pro">Pro देखें</string>
+    <!-- Leaving the file list -->
+    <string name="leave_title">सेव किए बिना बाहर जाएं?</string>
+    <string name="leave_body">जो साफ़ की गई कॉपी सेव नहीं हुई हैं, वे इस सूची से हट जाएंगी। आपकी मूल फ़ाइलें गैलरी में रहेंगी।</string>
+    <string name="leave">बाहर जाएं</string>
+    <string name="leave_stay">यहीं रहें</string>
 </resources>

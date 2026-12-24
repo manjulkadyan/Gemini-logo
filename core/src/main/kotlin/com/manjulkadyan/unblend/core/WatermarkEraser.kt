@@ -32,8 +32,8 @@ class Removal(
 
 /**
  * Entry point used by the app. Detection and removal are separate so a person can
- * check what was found before anything changes. Invisible SynthID marks and C2PA
- * metadata are deliberately left alone.
+ * check what was found before anything changes. It works on pixels only:
+ * invisible SynthID marks are not targeted, and file metadata is up to the caller.
  */
 class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetector()) {
 

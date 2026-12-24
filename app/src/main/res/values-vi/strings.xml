@@ -105,7 +105,7 @@
     <string name="removed_exactly">Đã xóa dấu chính xác</string>
     <string name="removed_exactly_body">Đã khôi phục %1$s điểm ảnh bằng cách đảo ngược phép hòa trộn. Không có gì được đoán.</string>
     <string name="removed_partly">Đã xóa dấu, một phần bằng ước tính</string>
-    <string name="removed_partly_body">Bản sao này đã bị đổi kích thước, nên %1$s trên %2$s điểm ảnh được lấp bằng ước tính. Hãy kiểm tra vùng màu xanh trước khi lưu.</string>
+    <string name="removed_partly_body">%1$s trên %2$s điểm ảnh được lấp bằng ước tính. Hãy kiểm tra vùng màu xanh trước khi lưu.</string>
     <string name="removed_estimated">Được lấp bằng ước tính</string>
     <string name="removed_estimated_body">%1$s điểm ảnh được lấp bằng ước tính từ vùng xung quanh. Hãy kiểm tra vùng màu xanh trước khi lưu.</string>
     <string name="removed_video_learned_body">Dấu đã được xóa khỏi mọi khung hình theo hình dạng Unblend học từ video này, nên có thể còn vết mờ trên nền phức tạp. Hãy phát bản đã lưu để kiểm tra.</string>
@@ -148,7 +148,7 @@
     <string name="crop_story_detail">Cắt phần giữa cho tin hoặc trạng thái WhatsApp.</string>
     <string name="crop_phone_detail">Cắt phần giữa theo màn hình điện thoại này, để làm hình nền.</string>
     <string name="provenance_title">Ảnh này vẫn do AI tạo</string>
-    <string name="provenance_body">Unblend chỉ xóa dấu hiển thị. SynthID và Thông tin xác thực nội dung vẫn nằm trong tệp. Khi nền tảng hoặc pháp luật yêu cầu, hãy ghi rõ ảnh do AI tạo.</string>
+    <string name="provenance_body">Unblend chỉ xóa dấu hiển thị. Ứng dụng không xóa SynthID. Bản sao đã lưu không giữ Thông tin xác thực nội dung của ảnh gốc. Khi nền tảng hoặc pháp luật yêu cầu, hãy ghi rõ ảnh do AI tạo.</string>
     <string name="removing_marks">Đang xóa dấu</string>
     <string name="progress_note">Mọi thứ chạy trên điện thoại này. Bạn có thể rời màn hình này rồi quay lại.</string>
     <string name="status_removing">Đang xóa</string>
@@ -229,7 +229,7 @@
     <string name="clear_recent">Xóa kết quả gần đây</string>
     <string name="clear_recent_detail">Xóa danh sách trên màn hình chính. Bản sao đã lưu vẫn ở trong thư viện.</string>
     <string name="what_unblend_changes">Unblend thay đổi gì</string>
-    <string name="what_unblend_changes_body">Unblend xóa dấu hiển thị mà ứng dụng AI đặt lên ảnh. Ứng dụng giữ nguyên trong tệp các hình mờ vô hình như SynthID và Thông tin xác thực nội dung. Mọi thứ chạy trên điện thoại này và không có ảnh nào được tải lên.</string>
+    <string name="what_unblend_changes_body">Unblend xóa dấu hiển thị mà ứng dụng AI đặt lên ảnh. Ứng dụng không xóa các hình mờ vô hình như SynthID. Bản sao đã lưu là tệp mới nên không giữ Thông tin xác thực nội dung của ảnh gốc. Mọi thứ chạy trên điện thoại này và không có ảnh nào được tải lên.</string>
     <string name="unblend_pro">Unblend Pro</string>
     <string name="pro_row_body">Không quảng cáo, không giới hạn mỗi ngày. Từ %1$s mỗi tháng.</string>
     <string name="pro_active">Pro đang hoạt động. Không quảng cáo, không giới hạn mỗi ngày.</string>
@@ -270,4 +270,9 @@
     <string name="upsell_last_free">Đó là lượt lưu miễn phí cuối cùng hôm nay. Pro lưu không giới hạn.</string>
     <string name="upsell_batch">Lưu nhiều tệp cùng lúc? Pro không giới hạn mỗi ngày và không có quảng cáo.</string>
     <string name="see_pro">Xem Pro</string>
+    <!-- Leaving the file list -->
+    <string name="leave_title">Rời đi mà không lưu?</string>
+    <string name="leave_body">Các bản sao đã xóa dấu mà bạn chưa lưu sẽ bị xóa khỏi danh sách này. Ảnh gốc vẫn ở trong thư viện.</string>
+    <string name="leave">Rời đi</string>
+    <string name="leave_stay">Ở lại</string>
 </resources>
