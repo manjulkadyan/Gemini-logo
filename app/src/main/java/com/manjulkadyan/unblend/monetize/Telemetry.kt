@@ -129,6 +129,8 @@ object Ev {
     const val BRUSH_USED = "brush_used"
     const val MARK_FOLLOWED = "mark_followed"
     const val PREVIEW_PLAYED = "preview_played"
+    const val AREA_FILLED = "area_filled"
+    const val MODEL_DOWNLOAD = "model_download"
     const val COMPARE_OPENED = "compare_opened"
     const val SHOW_CHANGES_OPENED = "show_changes_opened"
     const val UNDO = "undo"

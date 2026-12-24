@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.compose.ui.res.stringResource
+import com.manjulkadyan.unblend.AiModel
 import com.manjulkadyan.unblend.BuildConfig
 import com.manjulkadyan.unblend.FormatPref
 import com.manjulkadyan.unblend.MainViewModel
@@ -95,6 +96,18 @@ fun SettingsScreen(vm: MainViewModel) {
                     })
                 } else {
                     SettingRow(stringResource(R.string.language), stringResource(R.string.language_follows_phone), null)
+                }
+            }
+            SectionLabel(stringResource(R.string.ai_models))
+            Column(Modifier.fillMaxWidth().background(c.surface)) {
+                if (vm.models.files(AiModel.FILL) == null) {
+                    SettingRow(
+                        stringResource(R.string.ai_fill), stringResource(R.string.model_not_downloaded, bytesLabel(AiModel.FILL.bytes)),
+                        { vm.withModel(AiModel.FILL) {} },
+                    )
+                }
+                if (vm.modelBytes > 0) {
+                    SettingRow(stringResource(R.string.model_delete), stringResource(R.string.model_delete_detail, bytesLabel(vm.modelBytes)), vm::deleteModels)
                 }
             }
             SectionLabel(stringResource(R.string.what_unblend_changes))

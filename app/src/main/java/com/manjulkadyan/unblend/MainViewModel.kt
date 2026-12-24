@@ -37,6 +37,7 @@ import com.manjulkadyan.unblend.ui.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -52,6 +53,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
     private val eraser = WatermarkEraser()
     private val learner = StaticMarkLearner()
+    val models = ModelStore(app)
+    private val aiFill = AiFill(app, models)
     private val prefs = Prefs(app)
 
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
@@ -81,6 +84,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var snack by mutableStateOf<Snack?>(null); private set
     /** The "Leave without saving?" sheet is open. */
     var confirmLeave by mutableStateOf(false); private set
+    /** The sheet that offers an AI model download is open. */
+    var modelRequest by mutableStateOf<ModelRequest?>(null); private set
+    /** Space taken by downloaded AI models. */
+    var modelBytes by mutableStateOf(models.usedBytes()); private set
+    private var modelReady: () -> Unit = {}
+    private var modelQuick: (() -> Unit)? = null
+    private var modelJob: Job? = null
+    /** The person chose the quick fill, so the app does not ask again until it restarts. */
+    private var preferQuickFill = false
 
     var theme by mutableStateOf(prefs.theme); private set
     var format by mutableStateOf(prefs.format); private set
@@ -338,6 +350,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editorJob?.cancel()
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
+        // Waits for a running fill to stop, so not on the main thread.
+        viewModelScope.launch(Dispatchers.Default) { aiFill.close() }
     }
 
     fun setMode(mode: EditMode) {
@@ -578,27 +592,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         Telemetry.event(Ev.BRUSH_USED, "strokes" to e.shapes.size, "kind" to if (item.kind == Kind.VIDEO) "video" else "image", "follow" to e.follow)
+        if (item.kind == Kind.IMAGE) {
+            fillMask("brush") { iw, ih -> MarkedArea.of(e.shapes, iw, ih)?.fullMask(iw, ih) ?: error("Nothing is marked") }
+            return
+        }
         runEdit(e, item) { onProgress ->
             val area = withContext(Dispatchers.Default) { MarkedArea.of(e.shapes, w, h, e.frameTimeUs) }
                 ?: error("Nothing is marked")
-            if (item.kind == Kind.VIDEO) {
-                // Keep what the current version already fixed and add the new area to it.
-                val before = base.cleaned?.fix
-                val moving = before?.moving.orEmpty()
-                if (!e.follow) {
-                    fixVideo(item, e, VideoFix(before?.mark, before?.area?.plus(area) ?: area, moving), onProgress)
-                } else {
-                    val found = findMoving(item, e, area) ?: throw NotFollowed()
-                    fixVideo(item, e, VideoFix(before?.mark, before?.area, moving + found), onProgress)
-                }
-            } else withContext(Dispatchers.Default) {
+            // Keep what the current version already fixed and add the new area to it.
+            val before = base.cleaned?.fix
+            val moving = before?.moving.orEmpty()
+            if (!e.follow) {
+                fixVideo(item, e, VideoFix(before?.mark, before?.area?.plus(area) ?: area, moving), onProgress)
+            } else {
+                val found = findMoving(item, e, area) ?: throw NotFollowed()
+                fixVideo(item, e, VideoFix(before?.mark, before?.area, moving + found), onProgress)
+            }
+        }
+    }
+
+    /**
+     * Fills an area of the open image with the AI fill and adds the result as an undo step. Every
+     * tool that selects something to erase ends here. [mask] gets the image width and height, runs
+     * off the main thread, and returns one entry per pixel, true where the image should be filled.
+     * The first time, it offers to download the model, and fills after the person has chosen.
+     */
+    fun fillMask(tool: String, mask: (Int, Int) -> BooleanArray) {
+        if (preferQuickFill) return runFill(tool, mask)
+        withModel(AiModel.FILL, quick = { preferQuickFill = true; runFill(tool, mask) }) { runFill(tool, mask) }
+    }
+
+    private fun runFill(tool: String, mask: (Int, Int) -> BooleanArray) {
+        val e = editor ?: return
+        val base = e.current ?: return
+        if (e.working) return
+        editor = e.copy(working = true, progress = null)
+        editorJob = viewModelScope.launch {
+            val v = withContext(Dispatchers.Default) {
                 heavy.withPermit {
-                    val removal = eraser.eraseMask(ImageIo.toRgb(base.image), area.fullMask(w, h))
-                    val bmp = ImageIo.toBitmap(removal.image)
-                    val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
-                    val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
-                    Version(bmp, merge(base.cleaned, brushed))
+                    runCatching {
+                        val filler = aiFill.filler { p ->
+                            ensureActive()
+                            viewModelScope.launch { editor?.let { if (it.id == e.id && it.working) editor = it.copy(progress = p) } }
+                        }
+                        val area = mask(base.image.width, base.image.height)
+                        val removal = eraser.eraseMask(ImageIo.toRgb(base.image), area, filler)
+                        Telemetry.event(Ev.AREA_FILLED, "tool" to tool, "engine" to aiFill.lastEngine.name.lowercase())
+                        val bmp = ImageIo.toBitmap(removal.image)
+                        val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
+                        val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
+                        Version(bmp, merge(base.cleaned, brushed))
+                    }.getOrNull()
                 }
+            }
+            val cur = editor ?: return@launch
+            if (v == null) {
+                editor = cur.copy(working = false, progress = null)
+                snack = Snack.RemoveFailed(item(e.id)?.name ?: "")
+            } else {
+                pushVersion(cur, v)
             }
         }
     }
@@ -617,6 +669,72 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return found?.let { MovingArea(it.area, it.path) }
         } finally {
             editor = editor?.copy(finding = false, progress = 0f)
+        }
+    }
+
+    // AI model downloads
+
+    /**
+     * Runs [ready] when [model] is on the phone. When it is not, a sheet offers the download, and
+     * [ready] runs once it is done. [quick] is what to do without the model, or null when there is
+     * no other way. Nothing runs when the person closes the sheet.
+     */
+    fun withModel(model: AiModel, quick: (() -> Unit)? = null, ready: () -> Unit) {
+        if (models.files(model) != null) return ready()
+        modelReady = ready
+        modelQuick = quick
+        modelRequest = ModelRequest(model, metered = models.onMeteredNetwork(), hasQuick = quick != null)
+    }
+
+    fun downloadModel() {
+        val r = modelRequest ?: return
+        if (r.state == ModelRequest.State.DOWNLOADING) return
+        modelRequest = r.copy(state = ModelRequest.State.DOWNLOADING)
+        modelJob = viewModelScope.launch {
+            try {
+                models.download(r.model) { p ->
+                    viewModelScope.launch { modelRequest = modelRequest?.copy(progress = p) }
+                }
+                Telemetry.event(Ev.MODEL_DOWNLOAD, "model" to r.model.name.lowercase(), "result" to "done")
+                preferQuickFill = false
+                val ready = modelReady
+                closeModelRequest()
+                ready()
+            } catch (e: IOException) {
+                val full = e is ModelStore.NoSpaceException
+                Telemetry.event(Ev.MODEL_DOWNLOAD, "model" to r.model.name.lowercase(), "result" to if (full) "no_space" else "failed")
+                modelRequest = modelRequest?.copy(state = if (full) ModelRequest.State.NO_SPACE else ModelRequest.State.FAILED)
+            } finally {
+                modelBytes = models.usedBytes()
+            }
+        }
+    }
+
+    fun useQuickFill() {
+        val quick = modelQuick ?: return
+        dismissModelRequest()
+        quick()
+    }
+
+    /** Closes the sheet. A running download stops, and continues from there the next time. */
+    fun dismissModelRequest() {
+        modelJob?.cancel()
+        closeModelRequest()
+    }
+
+    private fun closeModelRequest() {
+        modelRequest = null
+        modelReady = {}
+        modelQuick = null
+    }
+
+    fun deleteModels() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                aiFill.close()
+                models.deleteAll()
+            }
+            modelBytes = models.usedBytes()
         }
     }
 

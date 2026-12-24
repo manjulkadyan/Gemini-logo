@@ -23,6 +23,7 @@ object RemoteFlags {
         "upsell_after_batch" to true,
         "paywall_default_plan" to "yearly",
         "lifetime_enabled" to true,
+        "model_mirror" to "",
     )
 
     private var rc: FirebaseRemoteConfig? = null
@@ -64,5 +65,7 @@ object RemoteFlags {
 
     /** "monthly", "yearly" or "lifetime". Anything else reads as yearly. */
     val paywallDefaultPlan: String get() = string("paywall_default_plan").lowercase()
+    /** Folder address to download AI models from before their usual source, or null. */
+    val modelMirror: String? get() = string("model_mirror").trimEnd('/').takeIf { it.startsWith("https://") }
     val lifetimeEnabled: Boolean get() = bool("lifetime_enabled")
 }
