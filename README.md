@@ -11,7 +11,9 @@ An Android app that takes the visible AI mark off images and videos, fully offli
   copies (any scale) and cropped copies, which is where most one-tap removers fail.
 - **Video.** Finds the static mark across frames of a Gemini/Veo clip and reverses the blend on every
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
-- **Brush.** Paint over anything the auto pass missed and it is filled from the surroundings.
+- **Mark by hand.** Draw a box or brush over anything the auto pass missed, on images and videos, with an
+  eraser and undo. It is filled from the surroundings, on a video in every frame.
+- **Play before saving.** A cleaned video plays in the editor, with sound, before it is saved.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
@@ -36,8 +38,8 @@ dark themes follow the system or the setting.
 
 | Module | What it holds |
 | --- | --- |
-| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`). No Android dependencies, unit tested on the JVM. |
-| `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `VideoRemover`), saving and settings. |
+| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`, `MarkedArea`, `EdgeFill`). No Android dependencies, unit tested on the JVM. |
+| `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `MarkedAreaEffect`, `VideoRemover`), saving and settings. |
 
 ### How detection works
 
@@ -131,7 +133,8 @@ logcat with the tag `UnblendTelemetry`.
 | `share_completed`, `copy_completed` | `kind` | A share or a copy ended |
 | `batch_completed` | counts | A batch removal ended |
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
-| `brush_used` | `strokes` | The brushed area was filled |
+| `brush_used` | `strokes`, `kind` | The area marked by hand was filled |
+| `preview_played` | none | A cleaned video was played in the editor |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |
 | `paywall_shown` | `source` | Pro plans showed, in the Pro sheet or in the free-saves sheet |
@@ -174,7 +177,7 @@ UNBLEND_SAMPLES=/path/to/images UNBLEND_OUT=/tmp/out ./gradlew :core:test --test
   not set up yet, debug builds simulate them so the flow can be tried. Free saves: 3 a day. Pro plans:
   $1 a month, $7 a year or $15 lifetime.
 - Templates for other AI tools' visible marks.
-- Brushing on video, and an on-device ML inpainting model for large brushed areas.
+- Following a mark that moves during a video, and an on-device ML inpainting model for large marked areas.
 
 ## Credits
 

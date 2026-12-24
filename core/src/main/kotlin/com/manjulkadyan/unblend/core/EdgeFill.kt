@@ -1,5 +1,6 @@
 package com.manjulkadyan.unblend.core
 
+import java.util.stream.IntStream
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -36,11 +37,11 @@ object EdgeFill {
 
         fun inFrame(x: Float, y: Float) = x >= 0f && y >= 0f && x < w && y < h
 
-        for (ly in 0 until r.height) for (lx in 0 until r.width) {
-            if (!area.mask[ly * r.width + lx]) continue
+        fun fillPixel(lx: Int, ly: Int) {
+            if (!area.mask[ly * r.width + lx]) return
             val px = r.x + dx + lx
             val py = r.y + dy + ly
-            if (px !in 0 until w || py !in 0 until h) continue
+            if (px !in 0 until w || py !in 0 until h) return
             val cx = px + 0.5f
             val cy = py + 0.5f
             var red = 0f; var green = 0f; var blue = 0f; var total = 0f
@@ -72,12 +73,15 @@ object EdgeFill {
                     total += weight
                 }
             }
-            if (total <= 0f) continue
+            if (total <= 0f) return
             val i = py * w + px
             image.pixels[i] = RgbImage.argb(
                 (source[i] ushr 24) and 0xFF,
                 RgbImage.clamp255(red / total), RgbImage.clamp255(green / total), RgbImage.clamp255(blue / total),
             )
         }
+
+        // Rows only read the untouched copy, so they can run side by side.
+        IntStream.range(0, r.height).parallel().forEach { ly -> for (lx in 0 until r.width) fillPixel(lx, ly) }
     }
 }
