@@ -19,6 +19,9 @@ An Android app that takes the visible AI mark off images and videos, on the phon
 - **Play before saving.** A cleaned video plays in the editor, with sound, before it is saved.
 - **Text.** Finds the lines of text in a photo (Latin, Devanagari, Korean, Japanese and Chinese letters)
   and removes the ones you leave selected, with the same fill as marking by hand.
+- **Hidden data.** Shows the location, camera, date and author stored inside a photo, and saves a copy
+  without them. Android blanks the location in picked photos, so the app says when one was hidden and,
+  on phones whose picker supports it, lets people choose the photo again with its location.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
