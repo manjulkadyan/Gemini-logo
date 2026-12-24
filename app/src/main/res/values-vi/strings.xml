@@ -275,4 +275,27 @@
     <string name="leave_body">Các bản sao đã xóa dấu mà bạn chưa lưu sẽ bị xóa khỏi danh sách này. Ảnh gốc vẫn ở trong thư viện.</string>
     <string name="leave">Rời đi</string>
     <string name="leave_stay">Ở lại</string>
+    <!-- Face blur -->
+    <string name="mode_faces">Khuôn mặt</string>
+    <string name="faces_looking">Đang tìm khuôn mặt</string>
+    <plurals name="faces_found">
+        <item quantity="other">Đã tìm thấy %d khuôn mặt</item>
+    </plurals>
+    <string name="faces_none">Không tìm thấy khuôn mặt</string>
+    <string name="faces_none_body">Dùng một ngón tay vẽ hình bầu dục lên khuôn mặt để làm mờ.</string>
+    <string name="faces_hint">Khuôn mặt màu đỏ sẽ được làm mờ. Chạm vào khuôn mặt để bỏ qua, hoặc vẽ hình bầu dục lên khuôn mặt bị sót.</string>
+    <string name="faces_failed">Unblend không tìm được khuôn mặt trong ảnh này. Hãy tự vẽ hình bầu dục lên chúng.</string>
+    <string name="faces_select_all">Chọn tất cả</string>
+    <string name="faces_select_none">Bỏ chọn</string>
+    <string name="blur_faces_none">Làm mờ khuôn mặt</string>
+    <plurals name="blur_faces">
+        <item quantity="other">Làm mờ %d khuôn mặt</item>
+    </plurals>
+    <string name="blur_failed">Unblend không làm mờ được khuôn mặt. Hãy thử lại.</string>
+    <plurals name="faces_blurred">
+        <item quantity="other">Đã làm mờ %d khuôn mặt</item>
+    </plurals>
+    <string name="faces_blurred_body">Không thể gỡ phần làm mờ trong bản sao đã lưu. Ảnh gốc trong thư viện vẫn hiện rõ khuôn mặt.</string>
+    <string name="status_faces_blurred">Đã làm mờ khuôn mặt</string>
+    <string name="results_faces">%d chỉ làm mờ khuôn mặt</string>
 </resources>

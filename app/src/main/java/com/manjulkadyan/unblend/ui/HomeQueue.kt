@@ -139,7 +139,7 @@ private fun RecentRow(vm: MainViewModel, entry: RecentEntry) {
             val date = remember(entry.savedAt) {
                 DateUtils.formatDateTime(context, entry.savedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
             }
-            val how = when (entry.method) {
+            val how = if (entry.facesOnly) stringResource(R.string.status_faces_blurred) else when (entry.method) {
                 Removal.Method.EXACT -> stringResource(R.string.status_removed_exactly)
                 Removal.Method.PARTLY_ESTIMATED -> stringResource(R.string.status_partly_estimated)
                 Removal.Method.ESTIMATED -> stringResource(R.string.status_estimated)
@@ -268,6 +268,7 @@ fun ItemStatus(item: Item, skippedText: Boolean = false) {
     val c = Ub.colors
     val cleaned = item.cleaned
     when {
+        cleaned?.facesOnly == true -> StatusLine(R.drawable.ic_face, stringResource(R.string.status_faces_blurred), c.restored)
         cleaned != null -> when (cleaned.method) {
             Removal.Method.EXACT -> StatusLine(R.drawable.ic_check, stringResource(R.string.status_removed_exactly), c.restored)
             Removal.Method.PARTLY_ESTIMATED -> StatusLine(R.drawable.ic_estimate, stringResource(R.string.status_partly_estimated), c.restored)

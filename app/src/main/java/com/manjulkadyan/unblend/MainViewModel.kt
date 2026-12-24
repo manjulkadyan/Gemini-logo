@@ -18,6 +18,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.FaceBlur
+import com.manjulkadyan.unblend.core.Oval
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
@@ -108,6 +110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var batchJob: Job? = null
     private var editorJob: Job? = null
+    private var facesJob: Job? = null
 
     val screen: Screen get() = backStack.last()
 
@@ -298,6 +301,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun closeEditor() {
         editorJob?.cancel()
+        facesJob?.cancel()
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
     }
@@ -310,6 +314,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val cleaned = e.current?.cleaned != null
         editor = e.copy(mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
+        if (mode == EditMode.FACES) findFaces()
     }
 
     fun toggleMarkOverlay() {
@@ -360,8 +365,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editor = e.copy(
             index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
             mode = if (v.cleaned != null) EditMode.AUTO else e.mode, strokes = emptyList(), brushedPixels = 0,
+            faces = null,
         )
         setCleaned(e.id, v.cleaned)
+        if (editor?.mode == EditMode.FACES) findFaces()
     }
 
     /** A different version is not the one that was saved, so the "Saved" note goes away. */
@@ -388,7 +395,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                     .let { c -> Version(withContext(Dispatchers.Default) { cleanedPreview(item, base.image, c) }, c) }
                 else withContext(Dispatchers.Default) {
-                    heavy.withPermit { removeImage(item, base.image, item.detection!!) }
+                    heavy.withPermit { removeImage(item, base, item.detection!!) }
                 }
             }
             videoDone = result.isSuccess
@@ -422,19 +429,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         while (list.size > cap) list = listOf(list[0]) + list.drop(2)
         editor = e.copy(
             versions = list, index = list.size - 1, view = EditView.COMPARE, working = false, progress = null,
-            strokes = emptyList(), brushedPixels = 0,
+            strokes = emptyList(), brushedPixels = 0, faces = null,
         )
         setCleaned(e.id, v.cleaned)
     }
 
     /** Removes the mark, or returns null when the result would look worse than [base]. */
-    private fun removeImage(item: Item, base: Bitmap, d: Detection): Version? {
-        val input = ImageIo.toRgb(base)
+    private fun removeImage(item: Item, base: Version, d: Detection): Version? {
+        val input = ImageIo.toRgb(base.image)
         val removal = eraser.remove(input, d)
         if (RemovalCheck.assess(input, removal.image, d).worse) return null
         val bmp = ImageIo.toBitmap(removal.image)
         val file = ImageIo.writeCache(context, "item${item.id}_v${nextCopy.getAndIncrement()}", bmp)
-        return Version(bmp, Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled))
+        val cleaned = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
+        return Version(bmp, merge(base.cleaned, cleaned))
     }
 
     @OptIn(UnstableApi::class)
@@ -494,7 +502,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val bmp = ImageIo.toBitmap(removal.image)
                         val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
                         val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
-                        Version(bmp, merge(base.cleaned, brushed, base.image.width))
+                        Version(bmp, merge(base.cleaned, brushed))
                     }.getOrNull()
                 }
             }
@@ -509,9 +517,92 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Combines an earlier removal with a brush fill so counts and the changes view stay honest. */
-    private fun merge(prev: Cleaned?, next: Cleaned, @Suppress("UNUSED_PARAMETER") width: Int): Cleaned {
+    // Faces
+
+    /** Looks for faces in the current version, once. */
+    private fun findFaces() {
+        val e = editor ?: return
+        val image = e.current?.image ?: return
+        if (e.faces != null) return
+        facesJob?.cancel()
+        facesJob = viewModelScope.launch {
+            val found = withContext(Dispatchers.Default) {
+                heavy.withPermit { runCatching { FaceFinder.find(image) } }
+            }
+            val cur = editor ?: return@launch
+            // Another edit or an undo came first: these faces belong to an older version.
+            if (cur.current?.image !== image || cur.faces != null) return@launch
+            found.exceptionOrNull()?.let {
+                Telemetry.recordError(it)
+                snack = Snack.Message(R.string.faces_failed)
+            }
+            editor = cur.copy(faces = found.getOrDefault(emptyList()).map { FaceSpot(it) })
+        }
+    }
+
+    /** Turns the face under a tap on or off. A drawn oval goes away instead. */
+    fun toggleFace(x: Float, y: Float) {
+        val e = editor ?: return
+        val faces = e.faces ?: return
+        if (e.working) return
+        // The smallest one, so a face in front of a larger one can be reached.
+        val hit = faces.filter { it.oval.contains(x, y) }.minByOrNull { it.oval.rx * it.oval.ry } ?: return
+        editor = e.copy(
+            faces = if (hit.drawn) faces - hit else faces.map { if (it === hit) it.copy(on = !it.on) else it },
+        )
+    }
+
+    /** Adds an oval the person drew over a face that was not found. */
+    fun addFace(oval: Oval) {
+        val e = editor ?: return
+        val faces = e.faces ?: return
+        val image = e.current?.image ?: return
+        if (e.working || min(oval.rx, oval.ry) < MIN_DRAWN_FACE || oval.bounds(image.width, image.height) == null) return
+        editor = e.copy(faces = faces + FaceSpot(oval, drawn = true))
+    }
+
+    fun selectAllFaces(on: Boolean) {
+        val e = editor ?: return
+        if (e.working) return
+        editor = e.copy(faces = e.faces?.map { it.copy(on = on) })
+    }
+
+    fun blurFaces() {
+        val e = editor ?: return
+        val base = e.current ?: return
+        val on = e.faces.orEmpty().filter { it.on }
+        if (on.isEmpty() || e.working) return
+        Telemetry.event(Ev.FACES_BLURRED, "count" to on.size, "drawn" to on.count { it.drawn })
+        editor = e.copy(working = true)
+        editorJob = viewModelScope.launch {
+            val v = withContext(Dispatchers.Default) {
+                heavy.withPermit {
+                    runCatching {
+                        val blurred = FaceBlur.blur(ImageIo.toRgb(base.image), on.map { it.oval })
+                        val bmp = ImageIo.toBitmap(blurred.image)
+                        val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
+                        val faces = Cleaned(file, Removal.Method.EXACT, 0, 0, Region(0, 0, 0, 0), BooleanArray(0), blurred.regions)
+                        Version(bmp, merge(base.cleaned, faces))
+                    }.getOrNull()
+                }
+            }
+            val cur = editor ?: return@launch
+            if (v == null) {
+                editor = cur.copy(working = false)
+                snack = Snack.Message(R.string.blur_failed)
+            } else {
+                pushVersion(cur, v)
+                editor = editor?.copy(mode = EditMode.AUTO)
+            }
+        }
+    }
+
+    /** Combines an earlier edit with the next one so counts and the changes view stay honest. */
+    private fun merge(prev: Cleaned?, next: Cleaned): Cleaned {
         if (prev == null) return next
+        val faces = prev.faces + next.faces
+        if (prev.changed == 0) return Cleaned(next.file, next.method, next.changed, next.filled, next.region, next.filledMask, faces)
+        if (next.changed == 0) return Cleaned(next.file, prev.method, prev.changed, prev.filled, prev.region, prev.filledMask, faces)
         val a = prev.region; val b = next.region
         val x0 = min(a.x, b.x); val y0 = min(a.y, b.y)
         val x1 = max(a.right, b.right); val y1 = max(a.bottom, b.bottom)
@@ -530,7 +621,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             filled >= changed -> Removal.Method.ESTIMATED
             else -> Removal.Method.PARTLY_ESTIMATED
         }
-        return Cleaned(next.file, method, changed, filled, r, mask)
+        return Cleaned(next.file, method, changed, filled, r, mask, faces)
     }
 
     /** Pixels the brush re-filled that the first removal had already changed. */
@@ -548,7 +639,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // Batch ---------------------------------------------------------------------
 
-    val pendingIds: List<Long> get() = items.filter { it.scan is Scan.Found && it.cleaned == null && !it.keptOriginal }.map { it.id }
+    val pendingIds: List<Long> get() = items.filter { it.markLeft && !it.keptOriginal }.map { it.id }
     val cleanedIds: List<Long> get() = items.filter { it.cleaned != null }.map { it.id }
 
     fun startBatch() {
@@ -580,8 +671,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     } else withContext(Dispatchers.Default) {
                         heavy.withPermit {
-                            val bmp = ImageIo.decode(context.contentResolver, item.uri)
-                            val v = removeImage(item, bmp, d!!)
+                            // Blurred faces stay blurred: go on from that copy, not from the original.
+                            val blurred = item.cleaned
+                            val bmp = if (blurred != null) ImageIo.readCache(blurred.file) else ImageIo.decode(context.contentResolver, item.uri)
+                            val v = removeImage(item, Version(bmp, blurred), d!!)
                             bmp.recycle()
                             v?.image?.recycle()
                             v?.cleaned
@@ -593,7 +686,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val kept = result.isSuccess && c == null
                 if (c != null) {
                     cleanedCount++
-                    replace(id) { it.copy(cleaned = c) }
+                    setCleaned(id, c)
                 }
                 if (kept) replace(id) { it.copy(keptOriginal = true) }
                 batch = batch?.let { b ->
@@ -922,7 +1015,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runCatching {
             val id = "${System.currentTimeMillis()}_${item.id}"
             val thumb = ImageIo.thumbnail(image, 192)
-            val entry = RecentEntry(id, uri, displayNameOf(uri) ?: item.name, mime, c.method, System.currentTimeMillis(), recentStore.newThumbFile(id))
+            val entry = RecentEntry(id, uri, displayNameOf(uri) ?: item.name, mime, c.method, System.currentTimeMillis(), recentStore.newThumbFile(id), c.facesOnly)
             val list = recentStore.add(entry, thumb)
             if (thumb !== image && thumb !== item.thumb) thumb.recycle()
             viewModelScope.launch { recent = list }
@@ -1225,6 +1318,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** Memory for the undo history. A 4096 px image takes 64 MB a step. */
         const val HISTORY_BYTES = 200L * 1024 * 1024
         const val REVIEW_AFTER = 3
+        /** Half a side of the smallest drawn oval, in image pixels. Anything less is a slip of the finger. */
+        const val MIN_DRAWN_FACE = 4f
         const val UPSELL_BATCH_SIZE = 3
     }
 }

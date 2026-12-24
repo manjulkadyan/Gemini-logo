@@ -275,4 +275,27 @@
     <string name="leave_body">저장하지 않은 정리된 사본은 이 목록에서 삭제됩니다. 원본은 갤러리에 그대로 있습니다.</string>
     <string name="leave">나가기</string>
     <string name="leave_stay">머무르기</string>
+    <!-- Face blur -->
+    <string name="mode_faces">얼굴</string>
+    <string name="faces_looking">얼굴 찾는 중</string>
+    <plurals name="faces_found">
+        <item quantity="other">얼굴 %d개 찾음</item>
+    </plurals>
+    <string name="faces_none">얼굴을 찾지 못함</string>
+    <string name="faces_none_body">흐리게 할 얼굴 위에 한 손가락으로 타원을 그리세요.</string>
+    <string name="faces_hint">빨간색 얼굴이 흐려집니다. 제외하려면 얼굴을 탭하고, 빠진 얼굴에는 타원을 그리세요.</string>
+    <string name="faces_failed">이 이미지에서 얼굴을 찾을 수 없습니다. 얼굴 위에 직접 타원을 그리세요.</string>
+    <string name="faces_select_all">모두 선택</string>
+    <string name="faces_select_none">선택 해제</string>
+    <string name="blur_faces_none">얼굴 흐리게</string>
+    <plurals name="blur_faces">
+        <item quantity="other">얼굴 %d개 흐리게</item>
+    </plurals>
+    <string name="blur_failed">얼굴을 흐리게 할 수 없습니다. 다시 시도하세요.</string>
+    <plurals name="faces_blurred">
+        <item quantity="other">얼굴 %d개를 흐리게 했습니다</item>
+    </plurals>
+    <string name="faces_blurred_body">저장한 사본의 흐림은 되돌릴 수 없습니다. 갤러리의 원본에는 얼굴이 그대로 보입니다.</string>
+    <string name="status_faces_blurred">얼굴 흐리게 처리함</string>
+    <string name="results_faces">%d개 얼굴만 흐리게</string>
 </resources>

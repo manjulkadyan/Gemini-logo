@@ -323,4 +323,30 @@
     <string name="leave_body">Cleaned copies you haven’t saved will be removed from this list. Your originals stay in the gallery.</string>
     <string name="leave">Leave</string>
     <string name="leave_stay">Stay</string>
+    <!-- Face blur -->
+    <string name="mode_faces">Faces</string>
+    <string name="faces_looking">Looking for faces</string>
+    <plurals name="faces_found">
+        <item quantity="one">%d face found</item>
+        <item quantity="other">%d faces found</item>
+    </plurals>
+    <string name="faces_none">No faces found</string>
+    <string name="faces_none_body">Draw an oval over a face with one finger to blur it.</string>
+    <string name="faces_hint">Red faces get blurred. Tap a face to leave it out, or draw an oval over one that was missed.</string>
+    <string name="faces_failed">Unblend couldn’t look for faces in this image. Draw ovals over them instead.</string>
+    <string name="faces_select_all">Select all</string>
+    <string name="faces_select_none">Select none</string>
+    <string name="blur_faces_none">Blur faces</string>
+    <plurals name="blur_faces">
+        <item quantity="one">Blur %d face</item>
+        <item quantity="other">Blur %d faces</item>
+    </plurals>
+    <string name="blur_failed">Unblend couldn’t blur the faces. Try again.</string>
+    <plurals name="faces_blurred">
+        <item quantity="one">%d face blurred</item>
+        <item quantity="other">%d faces blurred</item>
+    </plurals>
+    <string name="faces_blurred_body">The blur can’t be undone in a saved copy. Your original in the gallery still shows the faces.</string>
+    <string name="status_faces_blurred">Faces blurred</string>
+    <string name="results_faces">%d with only faces blurred</string>
 </resources>

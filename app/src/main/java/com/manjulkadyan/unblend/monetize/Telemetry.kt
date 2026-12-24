@@ -127,6 +127,7 @@ object Ev {
     const val COPY_FAILED = "copy_failed"
     const val PASTE_FAILED = "paste_failed"
     const val BRUSH_USED = "brush_used"
+    const val FACES_BLURRED = "faces_blurred"
     const val COMPARE_OPENED = "compare_opened"
     const val SHOW_CHANGES_OPENED = "show_changes_opened"
     const val UNDO = "undo"

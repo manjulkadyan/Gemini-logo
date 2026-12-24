@@ -94,6 +94,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Face detection for the face blur, with the model inside the app so it works offline.
+    implementation("com.google.mlkit:face-detection:16.1.7")
+
     // Google Play's in-app review prompt.
     implementation("com.google.android.play:review-ktx:2.0.2")
 

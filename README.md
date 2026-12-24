@@ -12,6 +12,8 @@ An Android app that takes the visible AI mark off images and videos, fully offli
 - **Video.** Finds the static mark across frames of a Gemini/Veo clip and reverses the blend on every
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
 - **Brush.** Paint over anything the auto pass missed and it is filled from the surroundings.
+- **Face blur.** Finds the faces in an image and blurs the ones you leave selected. Draw an oval over a
+  face it missed. Works offline, with a detection model inside the app. Images only.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
@@ -36,7 +38,7 @@ dark themes follow the system or the setting.
 
 | Module | What it holds |
 | --- | --- |
-| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`). No Android dependencies, unit tested on the JVM. |
+| `core` | Pure Kotlin engine (`WatermarkEraser`, `WatermarkDetector`, `AlphaUnblender`, `Inpainter`, `FaceBlur`). No Android dependencies, unit tested on the JVM. |
 | `app` | Jetpack Compose UI, video removal (`UnblendEffect`, `VideoRemover`), saving and settings. |
 
 ### How detection works
@@ -132,6 +134,7 @@ logcat with the tag `UnblendTelemetry`.
 | `batch_completed` | counts | A batch removal ended |
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
 | `brush_used` | `strokes` | The brushed area was filled |
+| `faces_blurred` | `count`, `drawn` | Faces were blurred. `drawn` counts the ovals drawn by hand |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |
 | `paywall_shown` | `source` | Pro plans showed, in the Pro sheet or in the free-saves sheet |
@@ -168,13 +171,20 @@ To benchmark the engine on your own images:
 UNBLEND_SAMPLES=/path/to/images UNBLEND_OUT=/tmp/out ./gradlew :core:test --tests '*SampleBenchmark*' --rerun
 ```
 
+### Face detection and the Play data safety form
+
+Faces are found by Google's ML Kit (`com.google.mlkit:face-detection`) with its model bundled, so no
+image leaves the phone. ML Kit does send Google usage and diagnostic data, such as the device model,
+the app version and how long a call took. Google lists what to declare in
+[ML Kit's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
+
 ## Not in this version
 
 - Play Billing and AdMob. The Pro and "watch an ad" buttons are in place; release builds say they are
   not set up yet, debug builds simulate them so the flow can be tried. Free saves: 3 a day. Pro plans:
   $1 a month, $7 a year or $15 lifetime.
 - Templates for other AI tools' visible marks.
-- Brushing on video, and an on-device ML inpainting model for large brushed areas.
+- Brushing and face blur on video, and an on-device ML inpainting model for large brushed areas.
 
 ## Credits
 
