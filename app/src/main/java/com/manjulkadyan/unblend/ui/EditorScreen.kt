@@ -4,8 +4,11 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,7 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -51,11 +57,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,11 +75,15 @@ import com.manjulkadyan.unblend.EditorState
 import com.manjulkadyan.unblend.Item
 import com.manjulkadyan.unblend.Kind
 import com.manjulkadyan.unblend.MainViewModel
+import com.manjulkadyan.unblend.MarkTool
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.Scan
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.MarkPoint
+import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Removal
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -100,14 +110,18 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
         }
         val compare = e.view != EditView.EDIT && e.current?.cleaned != null
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (compare) CompareCanvas(item, e, e.view == EditView.CHANGES) else EditCanvas(vm, item, e)
+            when {
+                compare && e.view == EditView.PLAY -> PlayCanvas(vm, item, e.current!!.cleaned!!.file)
+                compare -> CompareCanvas(item, e, e.view == EditView.CHANGES)
+                else -> EditCanvas(vm, item, e)
+            }
         }
         Column(Modifier.fillMaxWidth().background(c.surface)) {
             Hairline()
             Column(Modifier.navigationBarsPadding().padding(Space.l)) {
                 when {
                     compare -> ComparePanel(vm, item, e)
-                    e.mode == EditMode.BRUSH -> BrushPanel(vm, e)
+                    e.mode == EditMode.BRUSH -> BrushPanel(vm, item, e)
                     else -> AutoPanel(vm, item, e)
                 }
             }
@@ -137,7 +151,15 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
         val dstH = bmp.height * scale
         val left = (boxW - dstW) / 2f
         val top = (boxH - dstH) / 2f
-        fun toImage(p: Offset) = Pair((p.x - left) / scale, (p.y - top) / scale)
+        fun toImage(p: Offset) = MarkPoint((p.x - left) / scale, (p.y - top) / scale)
+        val minBox = with(density) { 6.dp.toPx() }
+        /** What the finger drew, in image pixels. Null for a box too small to be meant. */
+        fun toShape(points: List<Offset>): MarkShape? = when {
+            points.isEmpty() -> null
+            e.tool != MarkTool.BOX -> MarkShape.Stroke(points.map(::toImage), e.brushPx / 2f, erase = e.tool == MarkTool.ERASER)
+            abs(points.last().x - points[0].x) < minBox || abs(points.last().y - points[0].y) < minBox -> null
+            else -> MarkShape.Box(toImage(points[0]), toImage(points.last()))
+        }
         // With gesture navigation the edge back swipe takes strokes near the screen sides, where the
         // mark usually sits. Android honours only 200dp of exclusion per edge, so keep a band of that
         // height across the canvas, centred on the mark when there is one, else on the image bottom.
@@ -149,18 +171,16 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
         Canvas(
             Modifier.fillMaxSize()
                 .then(if (brushing) Modifier.systemGestureExclusion { exclusion } else Modifier)
-                .pointerInput(brushing, scale, left, top) {
+                .pointerInput(brushing, e.tool, e.brushPx, scale, left, top) {
                     if (!brushing) return@pointerInput
-                    detectDragGestures(
-                        onDragStart = { live.clear(); live.add(it) },
-                        onDrag = { change, _ -> live.add(change.position) },
-                        onDragEnd = { vm.addStroke(live.map(::toImage)); live.clear() },
-                        onDragCancel = { live.clear() },
-                    )
-                }
-                .pointerInput(brushing, scale, left, top) {
-                    if (!brushing) return@pointerInput
-                    detectTapGestures { vm.addStroke(listOf(toImage(it))) }
+                    awaitEachGesture {
+                        live.clear()
+                        val down = awaitFirstDown()
+                        live.add(down.position)
+                        val finished = drag(down.id) { live.add(it.position); it.consume() }
+                        if (finished) toShape(live)?.let(vm::addShape)
+                        live.clear()
+                    }
                 },
         ) {
             drawImage(
@@ -179,16 +199,31 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                 val inset = 4.dp.toPx()
                 drawRect(
                     c.mark, topLeft = Offset(x - inset, y - inset),
-                    size = androidx.compose.ui.geometry.Size(sw + 2 * inset, sh + 2 * inset),
+                    size = Size(sw + 2 * inset, sh + 2 * inset),
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
                 )
             }
-            if (brushing) {
-                val width = max(2f, e.brushPx * scale)
-                e.strokes.forEach { stroke ->
-                    drawStroke(stroke.map { Offset(left + it.first * scale, top + it.second * scale) }, width, c.markFilm)
+        }
+        if (brushing) {
+            // A layer of its own, so the eraser clears the film and not the picture, and
+            // overlapping shapes keep one even tint.
+            Canvas(
+                Modifier.fillMaxSize()
+                    .graphicsLayer(alpha = c.markFilm.alpha, compositingStrategy = CompositingStrategy.Offscreen),
+            ) {
+                clipRect(left, top, left + dstW, top + dstH) {
+                    val film = c.markFilm.copy(alpha = 1f)
+                    fun toCanvas(p: MarkPoint) = Offset(left + p.x * scale, top + p.y * scale)
+                    (e.shapes + listOfNotNull(toShape(live))).forEach { s ->
+                        when (s) {
+                            is MarkShape.Box -> drawRect(film, toCanvas(s.a), Size(s.b.x - s.a.x, s.b.y - s.a.y) * scale)
+                            is MarkShape.Stroke -> drawStroke(
+                                s.points.map(::toCanvas), max(2f, s.radius * 2 * scale), film,
+                                if (s.erase) BlendMode.Clear else BlendMode.SrcOver,
+                            )
+                        }
+                    }
                 }
-                drawStroke(live.toList(), width, c.markFilm)
             }
         }
         val chip: Pair<String, Int>? = when {
@@ -198,26 +233,26 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
         }
         if (chip != null) {
             CanvasChip(chip.first, Modifier.align(Alignment.TopStart).padding(Space.m), icon = chip.second)
-        } else if (e.strokes.isNotEmpty()) {
+        } else if (e.shapes.isNotEmpty()) {
             CanvasChip(
-                pluralStringResource(R.plurals.brush_strokes, e.strokes.size, e.strokes.size, count(e.brushedPixels)),
+                stringResource(R.string.marked_pixels, count(e.markedPixels)),
                 Modifier.align(Alignment.TopStart).padding(Space.m), icon = R.drawable.ic_brush,
             )
         }
     }
 }
 
-private fun DrawScope.drawStroke(points: List<Offset>, width: Float, color: Color) {
+private fun DrawScope.drawStroke(points: List<Offset>, width: Float, color: Color, blend: BlendMode) {
     if (points.isEmpty()) return
     if (points.size == 1) {
-        drawCircle(color, radius = width / 2f, center = points[0])
+        drawCircle(color, radius = width / 2f, center = points[0], blendMode = blend)
         return
     }
     val path = Path().apply {
         moveTo(points[0].x, points[0].y)
         for (p in points.drop(1)) lineTo(p.x, p.y)
     }
-    drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = blend)
 }
 
 /** The logo shape tinted in the mark colour at half strength (mark-film). */
@@ -310,7 +345,7 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
                         }
                         drawRect(
                             c.restored, topLeft = Offset(ox, oy),
-                            size = androidx.compose.ui.geometry.Size(r.width * zoom, r.height * zoom),
+                            size = Size(r.width * zoom, r.height * zoom),
                             style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
                         )
                     }
@@ -391,7 +426,7 @@ private fun DrawScope.drawLoupe(
     val srcH = (2 * half).roundToInt().coerceIn(1, image.height - srcY)
     val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) }
     clipPath(circle) {
-        drawRect(ground, topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(2 * r, 2 * r))
+        drawRect(ground, topLeft = Offset(center.x - r, center.y - r), size = Size(2 * r, 2 * r))
         drawImage(
             image, IntOffset(srcX, srcY), IntSize(srcW, srcH),
             dstOffset = IntOffset((center.x - r).roundToInt(), (center.y - r).roundToInt()),
@@ -412,21 +447,35 @@ private fun filledOverlay(cleaned: Cleaned, filmArgb: Int): ImageBitmap? {
 // Panels ---------------------------------------------------------------------
 
 @Composable
-private fun ModeSwitch(vm: MainViewModel, item: Item, e: EditorState) {
+private fun ModeSwitch(vm: MainViewModel, e: EditorState) {
     Segmented(
-        options = listOf(stringResource(R.string.mode_auto), stringResource(R.string.mode_brush)),
+        options = listOf(stringResource(R.string.mode_auto), stringResource(R.string.mode_by_hand)),
         selected = if (e.mode == EditMode.AUTO) 0 else 1,
         onSelect = { vm.setMode(if (it == 0) EditMode.AUTO else EditMode.BRUSH) },
-        enabled = listOf(!e.working, !e.working && item.kind == Kind.IMAGE),
+        enabled = listOf(!e.working, !e.working),
         modifier = Modifier.fillMaxWidth(),
     )
+    Spacer(Modifier.height(Space.m))
+}
+
+/** Progress of the removal that is running, if any. */
+@Composable
+private fun WorkingLine(e: EditorState) {
+    if (!e.working) return
+    val p = e.progress
+    Text(
+        if (p != null) stringResource(R.string.removing_video, (p * 100).roundToInt()) else stringResource(R.string.working),
+        style = Ub.type.caption, color = Ub.colors.inkMuted,
+    )
+    Spacer(Modifier.height(Space.xs))
+    ThinProgress(p ?: 0.5f)
     Spacer(Modifier.height(Space.m))
 }
 
 @Composable
 private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
-    ModeSwitch(vm, item, e)
+    ModeSwitch(vm, e)
     val m = item.mark
     val d = item.detection
     if (m != null) {
@@ -455,16 +504,7 @@ private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
             }
         }
         Spacer(Modifier.height(Space.m))
-        if (e.working) {
-            val p = e.progress
-            Text(
-                if (p != null) stringResource(R.string.removing_video, (p * 100).roundToInt()) else stringResource(R.string.working),
-                style = Ub.type.caption, color = c.inkMuted,
-            )
-            Spacer(Modifier.height(Space.xs))
-            ThinProgress(p ?: 0.5f)
-            Spacer(Modifier.height(Space.m))
-        }
+        WorkingLine(e)
         Row(verticalAlignment = Alignment.CenterVertically) {
             UbIconButton(R.drawable.ic_compare, stringResource(R.string.compare), vm::toggleMarkOverlay, toggled = !e.showMark)
             Spacer(Modifier.width(Space.s))
@@ -473,41 +513,56 @@ private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
     } else {
         Text(stringResource(R.string.no_mark_found), style = Ub.type.bodyStrong, color = c.ink)
         Spacer(Modifier.height(Space.xs))
-        if (item.kind == Kind.VIDEO) {
-            Text(stringResource(R.string.no_mark_body_video), style = Ub.type.bodySm, color = c.inkMuted)
-        } else {
-            Text(stringResource(R.string.no_mark_body), style = Ub.type.bodySm, color = c.inkMuted)
-            Spacer(Modifier.height(Space.m))
-            PrimaryButton(stringResource(R.string.brush_the_mark), { vm.setMode(EditMode.BRUSH) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_brush)
-        }
+        Text(
+            stringResource(if (item.kind == Kind.VIDEO) R.string.no_mark_body_video else R.string.no_mark_body),
+            style = Ub.type.bodySm, color = c.inkMuted,
+        )
+        Spacer(Modifier.height(Space.m))
+        PrimaryButton(stringResource(R.string.mark_by_hand), { vm.setMode(EditMode.BRUSH) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_brush)
     }
 }
 
 @Composable
-private fun BrushPanel(vm: MainViewModel, e: EditorState) {
+private fun BrushPanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
-    val item = vm.item(e.id) ?: return
-    ModeSwitch(vm, item, e)
+    ModeSwitch(vm, e)
+    Segmented(
+        options = listOf(stringResource(R.string.tool_box), stringResource(R.string.tool_brush), stringResource(R.string.tool_eraser)),
+        selected = e.tool.ordinal,
+        onSelect = { vm.setTool(MarkTool.entries[it]) },
+        enabled = MarkTool.entries.map { !e.working },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(Space.m))
+    val hint = stringResource(
+        when (e.tool) {
+            MarkTool.BOX -> R.string.box_hint
+            MarkTool.BRUSH -> R.string.brush_hint
+            MarkTool.ERASER -> R.string.eraser_hint
+        },
+    )
     Text(
-        if (e.strokes.isEmpty()) stringResource(R.string.brush_hint)
-        else pluralStringResource(R.plurals.brush_strokes, e.strokes.size, e.strokes.size, count(e.brushedPixels)),
+        if (item.kind == Kind.VIDEO && e.tool != MarkTool.ERASER) hint + " " + stringResource(R.string.every_frame_hint) else hint,
         style = Ub.type.bodySm, color = c.inkMuted,
     )
     Spacer(Modifier.height(Space.s))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.brush_size), style = Ub.type.label, color = c.ink, modifier = Modifier.weight(1f))
-        Text(stringResource(R.string.brush_px, e.brushPx.roundToInt()), style = Ub.type.label, color = c.inkMuted)
+    if (e.tool != MarkTool.BOX) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.brush_size), style = Ub.type.label, color = c.ink, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.brush_px, e.brushPx.roundToInt()), style = Ub.type.label, color = c.inkMuted)
+        }
+        var size by remember(e.id) { mutableStateOf(e.brushPx) }
+        Slider(
+            value = size, onValueChange = { size = it }, onValueChangeFinished = { vm.setBrushSize(size) },
+            valueRange = 8f..128f,
+            colors = SliderDefaults.colors(thumbColor = c.ink, activeTrackColor = c.ink, inactiveTrackColor = c.line),
+        )
+        Spacer(Modifier.height(Space.s))
     }
-    var size by remember(e.id) { mutableStateOf(e.brushPx) }
-    Slider(
-        value = size, onValueChange = { size = it }, onValueChangeFinished = { vm.setBrushSize(size) },
-        valueRange = 8f..128f,
-        colors = SliderDefaults.colors(thumbColor = c.ink, activeTrackColor = c.ink, inactiveTrackColor = c.line),
-    )
-    Spacer(Modifier.height(Space.s))
+    WorkingLine(e)
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        SecondaryButton(stringResource(R.string.clear), vm::clearStrokes, Modifier.weight(1f), enabled = e.strokes.isNotEmpty() && !e.working)
-        PrimaryButton(stringResource(R.string.fill_brushed_area), vm::fillBrushed, Modifier.weight(1.4f), enabled = e.strokes.isNotEmpty() && !e.working)
+        SecondaryButton(stringResource(R.string.clear), vm::clearShapes, Modifier.weight(1f), enabled = e.shapes.isNotEmpty() && !e.working)
+        PrimaryButton(stringResource(R.string.fill_marked_area), vm::fillMarked, Modifier.weight(1.4f), enabled = e.markedPixels > 0 && !e.working)
     }
 }
 
@@ -515,8 +570,8 @@ private fun BrushPanel(vm: MainViewModel, e: EditorState) {
 private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
     val cleaned = e.current?.cleaned ?: return
-    // Keeps the brush in reach after a removal, to touch up what it left behind.
-    if (item.kind == Kind.IMAGE) ModeSwitch(vm, item, e)
+    // Keeps marking by hand in reach after a removal, to touch up what it left behind.
+    ModeSwitch(vm, e)
     val (icon, title) = when (cleaned.method) {
         Removal.Method.EXACT -> R.drawable.ic_check to stringResource(R.string.removed_exactly)
         Removal.Method.PARTLY_ESTIMATED -> R.drawable.ic_estimate to stringResource(R.string.removed_partly)
@@ -525,7 +580,8 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     StatusLine(icon, title, c.restored, strong = true)
     Spacer(Modifier.height(Space.xs))
     val body = when {
-        item.kind == Kind.VIDEO && item.mark?.learned == true -> stringResource(R.string.removed_video_learned_body)
+        cleaned.fix?.area != null -> stringResource(R.string.removed_video_marked_body)
+        cleaned.fix?.mark?.learned == true -> stringResource(R.string.removed_video_learned_body)
         item.kind == Kind.VIDEO -> stringResource(R.string.removed_video_body)
         cleaned.method == Removal.Method.EXACT -> stringResource(R.string.removed_exactly_body, count(cleaned.changed))
         cleaned.method == Removal.Method.PARTLY_ESTIMATED -> stringResource(R.string.removed_partly_body, count(cleaned.filled), count(cleaned.changed))
@@ -550,6 +606,14 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         }
     }
     Spacer(Modifier.height(Space.m))
+    if (item.kind == Kind.VIDEO) {
+        val playing = e.view == EditView.PLAY
+        SecondaryButton(
+            stringResource(if (playing) R.string.back_to_compare else R.string.play_cleaned), vm::togglePlay,
+            Modifier.fillMaxWidth(), icon = if (playing) R.drawable.ic_compare else R.drawable.ic_play,
+        )
+        Spacer(Modifier.height(Space.s))
+    }
     QuotaBar(vm, listOf(item.id))
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
         UbIconButton(

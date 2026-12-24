@@ -3,9 +3,11 @@ package com.manjulkadyan.unblend
 import android.graphics.Bitmap
 import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.VideoFix
 import java.io.File
 
 enum class Kind { IMAGE, VIDEO }
@@ -40,6 +42,8 @@ class Cleaned(
     val filled: Int,
     val region: Region,
     val filledMask: BooleanArray,
+    /** What was done to every frame. Null for an image. */
+    val fix: VideoFix? = null,
 )
 
 data class Item(
@@ -95,7 +99,10 @@ sealed interface Screen {
 }
 
 enum class EditMode { AUTO, BRUSH }
-enum class EditView { EDIT, COMPARE, CHANGES }
+enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
+
+/** What a finger draws in brush mode. */
+enum class MarkTool { BOX, BRUSH, ERASER }
 
 /** One step in the editor's undo history. Index 0 is always the original. */
 class Version(val image: Bitmap, val cleaned: Cleaned?)
@@ -107,17 +114,22 @@ data class EditorState(
     val index: Int = 0,
     val mode: EditMode = EditMode.AUTO,
     val view: EditView = EditView.EDIT,
-    val strokes: List<List<Pair<Float, Float>>> = emptyList(),
+    val tool: MarkTool = MarkTool.BRUSH,
+    /** What was drawn by hand and not filled yet, oldest first. */
+    val shapes: List<MarkShape> = emptyList(),
+    /** Shapes taken back with undo, latest last. */
+    val undoneShapes: List<MarkShape> = emptyList(),
     val brushPx: Float = 32f,
-    val brushedPixels: Int = 0,
+    val markedPixels: Int = 0,
     val showMark: Boolean = true,
     val working: Boolean = false,
     val progress: Float? = null,
 ) {
     val current: Version? get() = versions.getOrNull(index)
     val original: Version? get() = versions.firstOrNull()
-    val canUndo: Boolean get() = index > 0 && !working
-    val canRedo: Boolean get() = index < versions.size - 1 && !working
+    /** Undo takes back drawn shapes first, then whole edits. */
+    val canUndo: Boolean get() = (shapes.isNotEmpty() || index > 0) && !working
+    val canRedo: Boolean get() = (undoneShapes.isNotEmpty() || index < versions.size - 1) && !working
 }
 
 data class BatchState(
