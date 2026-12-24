@@ -611,6 +611,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 aiFill.close()
+                objectModels.close()
                 models.deleteAll()
             }
             modelBytes = models.usedBytes()
