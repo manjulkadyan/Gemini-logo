@@ -13,10 +13,10 @@ interface FillModel {
     val size: Int
 
     /**
-     * [input] has four planes of [size] x [size]: keep - 0.5, then R, G and B in -1..1 times keep,
-     * where keep is 0 in the hole and 1 elsewhere. Returns R, G and B planes in -1..1.
+     * [image] has R, G and B planes of [size] x [size] in 0..1, all 0 in the hole. [hole] has one
+     * plane, 1 in the hole and 0 elsewhere. Returns R, G and B planes in 0..1.
      */
-    fun run(input: FloatArray): FloatArray
+    fun run(image: FloatArray, hole: FloatArray): FloatArray
 }
 
 /**
@@ -26,6 +26,8 @@ interface FillModel {
  */
 class ModelFiller(
     private val model: FillModel,
+    /** Above this many windows a wider, coarser window is used, to bound the time. */
+    private val maxWindows: Int = 12,
     /** Called with the share done, 0 to 1. It may throw to stop the fill. */
     private val onProgress: (Float) -> Unit = {},
 ) : MaskFiller {
@@ -83,20 +85,17 @@ class ModelFiller(
                     holes++
                 } else {
                     keep[t] = 1f
-                    rgb[0][t] = r / count / 127.5f - 1f
-                    rgb[1][t] = g / count / 127.5f - 1f
-                    rgb[2][t] = b / count / 127.5f - 1f
+                    rgb[0][t] = r / count / 255f
+                    rgb[1][t] = g / count / 255f
+                    rgb[2][t] = b / count / 255f
                 }
             }
         }
         if (holes == 0 || holes == n * n) return
 
-        val input = FloatArray(4 * n * n)
-        for (i in 0 until n * n) {
-            input[i] = keep[i] - 0.5f
-            for (c in 0 until 3) input[(c + 1) * n * n + i] = rgb[c][i]
-        }
-        val out = model.run(input)
+        val input = FloatArray(3 * n * n)
+        for (c in 0 until 3) rgb[c].copyInto(input, c * n * n)
+        val out = model.run(input, FloatArray(n * n) { 1f - keep[it] })
         check(out.size == 3 * n * n) { "Model returned ${out.size} values" }
         // Not a number would turn into black pixels. Some GPU drivers do that to half floats.
         check(out.all { it.isFinite() }) { "Model returned a broken picture" }
@@ -172,7 +171,7 @@ class ModelFiller(
         val ax = fx - x0; val ay = fy - y0
         val top = plane[y0 * n + x0] * (1 - ax) + plane[y0 * n + x1] * ax
         val bottom = plane[y1 * n + x0] * (1 - ax) + plane[y1 * n + x1] * ax
-        return RgbImage.clamp255((top * (1 - ay) + bottom * ay + 1f) * 127.5f)
+        return RgbImage.clamp255((top * (1 - ay) + bottom * ay) * 255f)
     }
 
     /** Windows that together cover [part], in reading order. */
@@ -192,7 +191,7 @@ class ModelFiller(
                 if (!anyMasked(mask, w, x0, y0, x1, y1)) continue
                 list += Window(place((x0 + x1) / 2, side, w), place((y0 + y1) / 2, side, h), side)
             }
-            if (list.size <= MAX_WINDOWS) return list
+            if (list.size <= maxWindows) return list
             side += side / 2
         }
     }
@@ -226,11 +225,8 @@ class ModelFiller(
     }
 
     private companion object {
-        /** Above this many windows a wider, coarser window is used, to bound the time. */
-        const val MAX_WINDOWS = 12
-
-        /** Largest colour correction at the seam, in model units (about 10 levels of 255). */
-        const val MAX_SHIFT = 0.08f
+        /** Largest colour correction at the seam, as a share of full brightness. */
+        const val MAX_SHIFT = 0.04f
 
         /** Cells to each side that are averaged to measure the colour step at the seam. */
         const val SOFTEN = 4

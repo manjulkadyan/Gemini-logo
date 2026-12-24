@@ -128,6 +128,7 @@ object Ev {
     const val PASTE_FAILED = "paste_failed"
     const val BRUSH_USED = "brush_used"
     const val AREA_FILLED = "area_filled"
+    const val MODEL_DOWNLOAD = "model_download"
     const val COMPARE_OPENED = "compare_opened"
     const val SHOW_CHANGES_OPENED = "show_changes_opened"
     const val UNDO = "undo"

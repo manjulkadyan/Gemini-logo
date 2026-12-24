@@ -9,19 +9,21 @@ import kotlin.test.assertTrue
 class ModelFillerTest {
 
     /** Stands in for the network: checks the input layout and paints the hole one colour. */
-    private class FakeModel(override val size: Int = 64, private val hole: Float = 0f, private val shift: Float = 0f) : FillModel {
+    private class FakeModel(override val size: Int = 64, private val paint: Float = 0.5f, private val shift: Float = 0f) : FillModel {
         var runs = 0
-        override fun run(input: FloatArray): FloatArray {
+        override fun run(image: FloatArray, hole: FloatArray): FloatArray {
             runs++
             val n = size * size
-            assertEquals(4 * n, input.size)
+            assertEquals(3 * n, image.size)
+            assertEquals(n, hole.size)
             return FloatArray(3 * n) { i ->
-                val keep = input[i % n] + 0.5f
-                assertTrue(keep == 0f || keep == 1f)
-                if (keep == 0f) {
-                    assertEquals(0f, input[n + i], "the hole must be blank")
-                    hole + shift
-                } else input[n + i] + shift
+                if (hole[i % n] == 1f) {
+                    assertEquals(0f, image[i], "the hole must be blank")
+                    paint + shift
+                } else {
+                    assertEquals(0f, hole[i % n])
+                    image[i] + shift
+                }
             }
         }
     }
@@ -53,8 +55,8 @@ class ModelFillerTest {
         val image = flat(w, h, 128)
         val mask = box(w, h, 90, 90, 20, 20)
         for (i in mask.indices) if (mask[i]) image.pixels[i] = RgbImage.argb(255, 255, 255, 255)
-        // Everything comes back 0.05 (about 6 levels) too bright. The true value is 128.
-        ModelFiller(FakeModel(hole = 128 / 127.5f - 1f, shift = 0.05f)).fill(image, mask)
+        // Everything comes back 0.025 (about 6 levels) too bright. The true value is 128.
+        ModelFiller(FakeModel(paint = 128 / 255f, shift = 0.025f)).fill(image, mask)
         for (i in mask.indices) assertTrue(abs(red(image.pixels[i]) - 128) <= 1, "pixel is ${red(image.pixels[i])}")
     }
 
@@ -63,7 +65,7 @@ class ModelFillerTest {
         for ((w, h) in listOf(20 to 30, 1 to 40, 900 to 50, 500 to 400)) {
             val image = flat(w, h, 255)
             val mask = box(w, h, 0, 0, w, h / 2)
-            ModelFiller(FakeModel(hole = -1f)).fill(image, mask)
+            ModelFiller(FakeModel(paint = 0f)).fill(image, mask)
             // Next to the edge the colour blends towards the white outside, so only most of it is dark.
             val dark = mask.indices.count { mask[it] && red(image.pixels[it]) < 60 }
             assertTrue(dark >= mask.count { it } * 9 / 10, "$w x $h: only $dark dark pixels")
@@ -104,7 +106,7 @@ class ModelFillerTest {
     @Test
     fun aBrokenPictureIsAnError() {
         assertFailsWith<IllegalStateException> {
-            ModelFiller(FakeModel(hole = Float.NaN)).fill(flat(100, 100, 50), box(100, 100, 40, 40, 10, 10))
+            ModelFiller(FakeModel(paint = Float.NaN)).fill(flat(100, 100, 50), box(100, 100, 40, 40, 10, 10))
         }
     }
 }

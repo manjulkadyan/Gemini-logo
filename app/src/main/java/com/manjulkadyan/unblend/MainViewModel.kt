@@ -50,7 +50,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
     private val eraser = WatermarkEraser()
     private val learner = StaticMarkLearner()
-    private val aiFill = AiFill(app)
+    val models = ModelStore(app)
+    private val aiFill = AiFill(app, models)
     private val prefs = Prefs(app)
 
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
@@ -80,6 +81,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var snack by mutableStateOf<Snack?>(null); private set
     /** The "Leave without saving?" sheet is open. */
     var confirmLeave by mutableStateOf(false); private set
+    /** The sheet that offers an AI model download is open. */
+    var modelRequest by mutableStateOf<ModelRequest?>(null); private set
+    /** Space taken by downloaded AI models. */
+    var modelBytes by mutableStateOf(models.usedBytes()); private set
+    private var modelReady: () -> Unit = {}
+    private var modelQuick: (() -> Unit)? = null
+    private var modelJob: Job? = null
+    /** The person chose the quick fill, so the app does not ask again until it restarts. */
+    private var preferQuickFill = false
 
     var theme by mutableStateOf(prefs.theme); private set
     var format by mutableStateOf(prefs.format); private set
@@ -494,8 +504,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Fills an area of the open image with the AI fill and adds the result as an undo step. Every
      * tool that selects something to erase ends here. [mask] gets the image width and height, runs
      * off the main thread, and returns one entry per pixel, true where the image should be filled.
+     * The first time, it offers to download the model, and fills after the person has chosen.
      */
     fun fillMask(tool: String, mask: (Int, Int) -> BooleanArray) {
+        if (preferQuickFill) return runFill(tool, mask)
+        withModel(AiModel.FILL, quick = { preferQuickFill = true; runFill(tool, mask) }) { runFill(tool, mask) }
+    }
+
+    private fun runFill(tool: String, mask: (Int, Int) -> BooleanArray) {
         val e = editor ?: return
         val base = e.current ?: return
         if (e.working) return
@@ -526,6 +542,72 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 pushVersion(cur, v)
                 editor = editor?.copy(mode = EditMode.AUTO)
             }
+        }
+    }
+
+    // AI model downloads
+
+    /**
+     * Runs [ready] when [model] is on the phone. When it is not, a sheet offers the download, and
+     * [ready] runs once it is done. [quick] is what to do without the model, or null when there is
+     * no other way. Nothing runs when the person closes the sheet.
+     */
+    fun withModel(model: AiModel, quick: (() -> Unit)? = null, ready: () -> Unit) {
+        if (models.files(model) != null) return ready()
+        modelReady = ready
+        modelQuick = quick
+        modelRequest = ModelRequest(model, metered = models.onMeteredNetwork(), hasQuick = quick != null)
+    }
+
+    fun downloadModel() {
+        val r = modelRequest ?: return
+        if (r.state == ModelRequest.State.DOWNLOADING) return
+        modelRequest = r.copy(state = ModelRequest.State.DOWNLOADING)
+        modelJob = viewModelScope.launch {
+            try {
+                models.download(r.model) { p ->
+                    viewModelScope.launch { modelRequest = modelRequest?.copy(progress = p) }
+                }
+                Telemetry.event(Ev.MODEL_DOWNLOAD, "model" to r.model.name.lowercase(), "result" to "done")
+                preferQuickFill = false
+                val ready = modelReady
+                closeModelRequest()
+                ready()
+            } catch (e: IOException) {
+                val full = e is ModelStore.NoSpaceException
+                Telemetry.event(Ev.MODEL_DOWNLOAD, "model" to r.model.name.lowercase(), "result" to if (full) "no_space" else "failed")
+                modelRequest = modelRequest?.copy(state = if (full) ModelRequest.State.NO_SPACE else ModelRequest.State.FAILED)
+            } finally {
+                modelBytes = models.usedBytes()
+            }
+        }
+    }
+
+    fun useQuickFill() {
+        val quick = modelQuick ?: return
+        dismissModelRequest()
+        quick()
+    }
+
+    /** Closes the sheet. A running download stops, and continues from there the next time. */
+    fun dismissModelRequest() {
+        modelJob?.cancel()
+        closeModelRequest()
+    }
+
+    private fun closeModelRequest() {
+        modelRequest = null
+        modelReady = {}
+        modelQuick = null
+    }
+
+    fun deleteModels() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                aiFill.close()
+                models.deleteAll()
+            }
+            modelBytes = models.usedBytes()
         }
     }
 
