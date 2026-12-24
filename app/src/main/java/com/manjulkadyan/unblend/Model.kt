@@ -3,10 +3,12 @@ package com.manjulkadyan.unblend
 import android.graphics.Bitmap
 import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
+import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.TextBox
+import com.manjulkadyan.unblend.core.VideoFix
 import java.io.File
 
 enum class Kind { IMAGE, VIDEO }
@@ -41,6 +43,8 @@ class Cleaned(
     val filled: Int,
     val region: Region,
     val filledMask: BooleanArray,
+    /** What was done to every frame. Null for an image. */
+    val fix: VideoFix? = null,
 )
 
 data class Item(
@@ -109,7 +113,10 @@ data class ModelRequest(
 }
 
 enum class EditMode { AUTO, BRUSH, TEXT }
-enum class EditView { EDIT, COMPARE, CHANGES }
+enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
+
+/** What a finger draws in brush mode. */
+enum class MarkTool { BOX, BRUSH, ERASER }
 
 /** The lines of text found in the version on screen, and which of them to remove. */
 sealed interface TextSearch {
@@ -129,19 +136,30 @@ data class EditorState(
     val index: Int = 0,
     val mode: EditMode = EditMode.AUTO,
     val view: EditView = EditView.EDIT,
-    val strokes: List<List<Pair<Float, Float>>> = emptyList(),
+    val tool: MarkTool = MarkTool.BRUSH,
+    /** What was drawn by hand and not filled yet, oldest first. */
+    val shapes: List<MarkShape> = emptyList(),
+    /** Shapes taken back with undo, latest last. */
+    val undoneShapes: List<MarkShape> = emptyList(),
     val brushPx: Float = 32f,
-    val brushedPixels: Int = 0,
+    val markedPixels: Int = 0,
     /** Null until the Text tool has looked at this version. */
     val text: TextSearch? = null,
     val showMark: Boolean = true,
     val working: Boolean = false,
     val progress: Float? = null,
+    /** Videos: time of the frame on show, in microseconds from the start. */
+    val frameTimeUs: Long = 0,
+    /** Videos: the marked thing moves, so find it in every frame before filling. */
+    val follow: Boolean = false,
+    /** True while a moving mark is being looked for, before the video is cleaned. */
+    val finding: Boolean = false,
 ) {
     val current: Version? get() = versions.getOrNull(index)
     val original: Version? get() = versions.firstOrNull()
-    val canUndo: Boolean get() = index > 0 && !working
-    val canRedo: Boolean get() = index < versions.size - 1 && !working
+    /** Undo takes back drawn shapes first, then whole edits. */
+    val canUndo: Boolean get() = (shapes.isNotEmpty() || index > 0) && !working
+    val canRedo: Boolean get() = (undoneShapes.isNotEmpty() || index < versions.size - 1) && !working
 }
 
 data class BatchState(

@@ -17,6 +17,9 @@ object VideoIo {
         val poster: Bitmap,
     )
 
+    /** Time of the frame the editor shows, in microseconds. */
+    fun posterTimeUs(durationMs: Long): Long = durationMs * 1000 / 2
+
     fun probe(context: Context, uri: Uri): Probe {
         val r = MediaMetadataRetriever()
         try {
@@ -25,8 +28,19 @@ object VideoIo {
             val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
             val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
             val dur = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            val poster = frameAt(r, dur * 1000 / 2) ?: error("No frame")
+            val poster = frameAt(r, posterTimeUs(dur)) ?: error("No frame")
             return Probe(w, h, rot, dur, poster)
+        } finally {
+            r.release()
+        }
+    }
+
+    /** The full-size frame nearest to [timeUs], or null when the video gives none there. */
+    fun still(context: Context, uri: Uri, timeUs: Long): Bitmap? {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(context, uri)
+            return frameAt(r, timeUs)
         } finally {
             r.release()
         }
