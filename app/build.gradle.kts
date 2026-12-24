@@ -106,6 +106,8 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")
+    // Plays the cleaned video before it is saved. The transformer already brings it in.
+    implementation("androidx.media3:media3-exoplayer:$media3")
 
     // Firebase: usage events, remote flags and crash reports. No image ever leaves the phone.
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))

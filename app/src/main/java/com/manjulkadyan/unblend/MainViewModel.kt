@@ -18,11 +18,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.manjulkadyan.unblend.core.Detection
-import com.manjulkadyan.unblend.core.OverlayMark
+import com.manjulkadyan.unblend.core.MarkShape
+import com.manjulkadyan.unblend.core.MarkedArea
+import com.manjulkadyan.unblend.core.MovingArea
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.StaticMarkLearner
+import com.manjulkadyan.unblend.core.VideoFix
 import com.manjulkadyan.unblend.core.WatermarkEraser
 import com.manjulkadyan.unblend.monetize.Ads
 import com.manjulkadyan.unblend.monetize.Billing
@@ -116,8 +119,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val recentStore = RecentStore(app)
 
-    /** Cleaned results already saved, shared or copied: each counts once against the free saves. */
-    private val exported: MutableSet<Cleaned> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
+    /**
+     * Cached files of results already saved, shared or copied: each counts once against the free
+     * saves. Files and not [Cleaned] objects, since looking at another frame of a video makes a new one.
+     */
+    private val exported = HashSet<File>()
 
     private var batchJob: Job? = null
     private var editorJob: Job? = null
@@ -162,7 +168,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Goes from the file list to Home. Asks first when cleaned copies would be lost. */
     fun leaveQueue() {
-        val unsaved = items.any { val c = it.cleaned; c != null && c !in exported }
+        val unsaved = items.any { val c = it.cleaned; c != null && c.file !in exported }
         if (unsaved || batch?.running == true) confirmLeave = true else closeQueue()
     }
 
@@ -270,7 +276,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openEditor(id: Long) {
         val item = item(id) ?: return
         if (item.scan is Scan.Checking || item.scan is Scan.CantOpen) return
-        editor = EditorState(id)
+        // Marks on videos are mostly words, which a box covers in one go.
+        val time = VideoIo.posterTimeUs(item.durationMs)
+        editor = EditorState(id, tool = if (item.kind == Kind.VIDEO) MarkTool.BOX else MarkTool.BRUSH, frameTimeUs = time)
         navigate(Screen.Editor(id))
         editorJob?.cancel()
         editorJob = viewModelScope.launch {
@@ -279,7 +287,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     runCatching {
                         val original = loadOriginal(item)
                         val list = mutableListOf(Version(original, null))
-                        item.cleaned?.let { c -> list += Version(cleanedPreview(item, original, c), c) }
+                        item.cleaned?.let { c -> list += versionAt(original, c, time) }
                         list
                     }.getOrNull()
                 }
@@ -300,13 +308,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (item.kind == Kind.VIDEO) VideoIo.probe(context, item.uri).poster
         else ImageIo.decode(context.contentResolver, item.uri)
 
-    /** Image: the cached copy. Video: the poster frame with the same removal applied. */
-    private fun cleanedPreview(item: Item, original: Bitmap, c: Cleaned): Bitmap {
-        if (item.kind == Kind.IMAGE) return ImageIo.readCache(c.file)
-        val m = item.mark ?: return original
+    /** Image: the cached copy. Video: the [original] frame at [timeUs] with the same fix applied. */
+    private fun versionAt(original: Bitmap, c: Cleaned, timeUs: Long): Version {
+        val fix = c.fix ?: return Version(ImageIo.readCache(c.file), c)
         val rgb = ImageIo.toRgb(original)
-        m.apply(rgb)
-        return ImageIo.toBitmap(rgb)
+        fix.apply(rgb, timeUs)
+        return Version(ImageIo.toBitmap(rgb), describe(fix, c.file, timeUs))
+    }
+
+    private var frameJob: Job? = null
+
+    /** Shows another frame of the video, before and after, to mark on or to check. */
+    fun pickFrame(timeUs: Long) {
+        val e = editor ?: return
+        val item = item(e.id) ?: return
+        if (item.kind != Kind.VIDEO || e.working || e.loading) return
+        frameJob?.cancel()
+        frameJob = viewModelScope.launch {
+            val versions = withContext(Dispatchers.Default) {
+                heavy.withPermit {
+                    runCatching {
+                        VideoIo.still(context, item.uri, timeUs)?.let { still ->
+                            e.versions.map { v -> v.cleaned?.let { versionAt(still, it, timeUs) } ?: Version(still, null) }
+                        }
+                    }.getOrNull()
+                }
+            }
+            val cur = editor ?: return@launch
+            // A fill that started meanwhile belongs to the frame that was on show.
+            if (versions == null || cur.id != e.id || cur.working || cur.versions !== e.versions) return@launch
+            editor = cur.copy(versions = versions, frameTimeUs = timeUs)
+            // The same file seen at another time, so what was saved stays saved.
+            replace(e.id) { it.copy(cleaned = versions[cur.index].cleaned) }
+        }
+    }
+
+    fun setFollow(on: Boolean) {
+        editor = editor?.copy(follow = on)
     }
 
     private fun closeEditor() {
@@ -322,10 +360,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMode(mode: EditMode) {
         val e = editor ?: return
-        if (mode != EditMode.AUTO && item(e.id)?.kind == Kind.VIDEO) {
-            snack = Snack.Message(R.string.brush_video_off)
-            return
-        }
+        // Objects can only be tapped in a photo.
+        if (mode == EditMode.OBJECT && item(e.id)?.kind == Kind.VIDEO) return
         val cleaned = e.current?.cleaned != null
         tapJob?.cancel()
         editor = e.copy(tap = null, mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
@@ -354,6 +390,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editor = e.copy(view = view)
     }
 
+    /** Plays the cleaned video, or goes back to comparing. */
+    fun togglePlay() {
+        val e = editor ?: return
+        val open = e.view != EditView.PLAY
+        if (open) Telemetry.event(Ev.PREVIEW_PLAYED)
+        editor = e.copy(view = if (open) EditView.PLAY else EditView.COMPARE)
+    }
+
+    fun playFailed() {
+        editor = editor?.copy(view = EditView.COMPARE)
+        snack = Snack.Message(R.string.play_failed)
+    }
+
     fun toggleChanges() {
         val e = editor ?: return
         val open = e.view != EditView.CHANGES
@@ -362,14 +411,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun undo() {
-        editor?.let {
-            if (it.index > 0) Telemetry.event(Ev.UNDO)
-            moveTo(it.index - 1)
-        }
+        val e = editor ?: return
+        if (!e.canUndo) return
+        Telemetry.event(Ev.UNDO)
+        if (e.shapes.isEmpty()) return moveTo(e.index - 1)
+        editor = e.copy(shapes = e.shapes.dropLast(1), undoneShapes = e.undoneShapes + e.shapes.last())
+        recountMarked()
     }
 
     fun redo() {
-        editor?.let { moveTo(it.index + 1) }
+        val e = editor ?: return
+        if (!e.canRedo) return
+        if (e.undoneShapes.isEmpty()) return moveTo(e.index + 1)
+        editor = e.copy(shapes = e.shapes + e.undoneShapes.last(), undoneShapes = e.undoneShapes.dropLast(1))
+        recountMarked()
     }
 
     private fun moveTo(index: Int) {
@@ -378,7 +433,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val v = e.versions[index]
         editor = e.copy(
             index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
-            mode = if (v.cleaned != null) EditMode.AUTO else e.mode, strokes = emptyList(), brushedPixels = 0,
+            mode = if (v.cleaned != null) EditMode.AUTO else e.mode,
+            shapes = emptyList(), undoneShapes = emptyList(), markedPixels = 0,
             objects = emptyList(), tap = null,
         )
         setCleaned(e.id, v.cleaned)
@@ -394,24 +450,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val item = item(e.id) ?: return
         val m = item.mark ?: return
         val base = e.current ?: return
-        editor = e.copy(working = true, progress = if (item.kind == Kind.VIDEO) 0f else null)
-        val run = if (item.kind == Kind.VIDEO) {
+        runEdit(e, item) { onProgress ->
+            if (item.kind == Kind.VIDEO) fixVideo(item, e, VideoFix(mark = m), onProgress)
+            else withContext(Dispatchers.Default) {
+                heavy.withPermit { removeImage(item, base.image, item.detection!!) }
+            }
+        }
+    }
+
+    /**
+     * Runs [work] with the editor busy and adds its result as a new version. A null result means
+     * the smear guard kept the original. Videos also show progress and go on in the background.
+     */
+    private fun runEdit(e: EditorState, item: Item, work: suspend (onProgress: (Float) -> Unit) -> Version?) {
+        val video = item.kind == Kind.VIDEO
+        editor = e.copy(working = true, progress = if (video) 0f else null)
+        val run = if (video) {
             maybeAskNotifications()
             WorkProgress.start(context, WorkProgress.Status(0, 1, 0f, item.name))
         } else 0L
-        var videoDone = false
+        var done = false
         editorJob = viewModelScope.launch {
             val result = runCatching {
-                if (item.kind == Kind.VIDEO) removeVideo(item, m) { p ->
-                    editor = editor?.copy(progress = p)
+                work { p ->
+                    editor = editor?.copy(progress = p, finding = false)
                     WorkProgress.update(run, WorkProgress.Status(0, 1, p, item.name))
                 }
-                    .let { c -> Version(withContext(Dispatchers.Default) { cleanedPreview(item, base.image, c) }, c) }
-                else withContext(Dispatchers.Default) {
-                    heavy.withPermit { removeImage(item, base.image, item.detection!!) }
-                }
             }
-            videoDone = result.isSuccess
+            done = result.isSuccess
             val cur = editor ?: return@launch
             result.onSuccess { v ->
                 if (v == null) {
@@ -426,11 +492,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { err ->
                     if (err is CancellationException) throw err
                     editor = cur.copy(working = false, progress = null)
-                    snack = Snack.RemoveFailed(item.name)
+                    snack = if (err is NotFollowed) Snack.Message(R.string.follow_failed) else Snack.RemoveFailed(item.name)
                 }
         }
         // Runs however the job ends, including when the editor is closed mid-way.
-        if (item.kind == Kind.VIDEO) editorJob?.invokeOnCompletion { WorkProgress.end(run, if (videoDone) 1 else 0) }
+        if (video) editorJob?.invokeOnCompletion { WorkProgress.end(run, if (done) 1 else 0) }
+    }
+
+    /** Exports the video with [fix] and makes the matching still for the editor. */
+    private suspend fun fixVideo(item: Item, e: EditorState, fix: VideoFix, onProgress: (Float) -> Unit): Version {
+        val c = removeVideo(item, fix, e.frameTimeUs, onProgress)
+        return withContext(Dispatchers.Default) { versionAt(e.versions[0].image, c, e.frameTimeUs) }
     }
 
     private fun pushVersion(e: EditorState, v: Version) {
@@ -441,8 +513,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cap = (HISTORY_BYTES / bytes.coerceAtLeast(1)).coerceIn(MIN_VERSIONS.toLong(), MAX_VERSIONS.toLong())
         while (list.size > cap) list = listOf(list[0]) + list.drop(2)
         editor = e.copy(
-            versions = list, index = list.size - 1, view = EditView.COMPARE, working = false, progress = null,
-            strokes = emptyList(), brushedPixels = 0, objects = emptyList(), tap = null,
+            versions = list, index = list.size - 1, view = EditView.COMPARE, mode = EditMode.AUTO,
+            working = false, progress = null,
+            shapes = emptyList(), undoneShapes = emptyList(), markedPixels = 0,
+            objects = emptyList(), tap = null,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -457,53 +531,93 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return Version(bmp, Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled))
     }
 
+    /** Always starts from the original video, so a second fix never re-encodes a re-encoded copy. */
     @OptIn(UnstableApi::class)
-    private suspend fun removeVideo(item: Item, m: OverlayMark, onProgress: (Float) -> Unit): Cleaned {
-        val out = File(File(context.cacheDir, "cleaned"), "item${item.id}.mp4")
-        VideoRemover.remove(context, item.uri, m, out, onProgress)
-        // A learned shape is itself an estimate, so the result is never called exact.
-        val method = if (m.learned) Removal.Method.PARTLY_ESTIMATED else Removal.Method.EXACT
-        return Cleaned(out, method, m.coverage, 0, m.region, BooleanArray(m.width * m.height))
+    private suspend fun removeVideo(item: Item, fix: VideoFix, timeUs: Long, onProgress: (Float) -> Unit): Cleaned {
+        val out = File(File(context.cacheDir, "cleaned"), "item${item.id}_v${nextCopy.getAndIncrement()}.mp4")
+        VideoRemover.remove(context, item.uri, fix, out, onProgress)
+        return describe(fix, out, timeUs)
     }
 
-    // Brush
+    /** What [fix] changed, as seen on the frame at [timeUs]. */
+    private fun describe(fix: VideoFix, out: File, timeUs: Long): Cleaned {
+        val marked = fix.mark?.let { m ->
+            // A learned shape is itself an estimate, so the result is never called exact.
+            val method = if (m.learned) Removal.Method.PARTLY_ESTIMATED else Removal.Method.EXACT
+            Cleaned(out, method, m.coverage, 0, m.region, BooleanArray(m.width * m.height), fix)
+        }
+        // A moving mark that is not on this frame is shown where it was drawn.
+        val areas = listOfNotNull(fix.area) + fix.moving.map { it.at(timeUs) ?: it.area }
+        val filled = areas.map { Cleaned(out, Removal.Method.ESTIMATED, it.count, it.count, it.region, it.mask, fix) }
+        return (listOfNotNull(marked) + filled).reduce { a, b -> merge(a, b) }
+    }
 
-    fun addStroke(points: List<Pair<Float, Float>>) {
+    // Marking by hand
+
+    fun setTool(tool: MarkTool) {
+        editor = editor?.copy(tool = tool)
+    }
+
+    fun addShape(shape: MarkShape) {
         val e = editor ?: return
-        if (points.isEmpty()) return
-        val strokes = e.strokes + listOf(points)
-        editor = e.copy(strokes = strokes)
-        recountBrush()
+        if (e.working) return
+        // Nothing to erase yet.
+        if (e.shapes.isEmpty() && shape is MarkShape.Stroke && shape.erase) return
+        editor = e.copy(shapes = e.shapes + shape, undoneShapes = emptyList())
+        recountMarked()
     }
 
     fun setBrushSize(px: Float) {
         editor = editor?.copy(brushPx = px)
-        recountBrush()
     }
 
-    fun clearStrokes() {
-        editor = editor?.copy(strokes = emptyList(), brushedPixels = 0)
+    fun clearShapes() {
+        countJob?.cancel()
+        editor = editor?.copy(shapes = emptyList(), undoneShapes = emptyList(), markedPixels = 0)
     }
 
     private var countJob: Job? = null
 
-    private fun recountBrush() {
+    private fun recountMarked() {
         val e = editor ?: return
         val img = e.current?.image ?: return
         countJob?.cancel()
         countJob = viewModelScope.launch {
-            val n = withContext(Dispatchers.Default) {
-                BrushMask.rasterize(e.strokes, e.brushPx / 2f, img.width, img.height).count { it }
-            }
-            editor = editor?.copy(brushedPixels = n)
+            val n = withContext(Dispatchers.Default) { MarkedArea.of(e.shapes, img.width, img.height)?.count ?: 0 }
+            editor = editor?.copy(markedPixels = n)
         }
     }
 
-    fun fillBrushed() {
+    /** Fills what was marked by hand: in the image, or in every frame of the video. */
+    fun fillMarked() {
         val e = editor ?: return
-        if (e.strokes.isEmpty()) return
-        Telemetry.event(Ev.BRUSH_USED, "strokes" to e.strokes.size)
-        fillMask("brush") { w, h -> BrushMask.rasterize(e.strokes, e.brushPx / 2f, w, h) }
+        val item = item(e.id) ?: return
+        val base = e.current ?: return
+        if (e.shapes.isEmpty() || e.working) return
+        val w = base.image.width
+        val h = base.image.height
+        if (e.markedPixels >= w * h) {
+            snack = Snack.Message(R.string.marked_everything)
+            return
+        }
+        Telemetry.event(Ev.BRUSH_USED, "strokes" to e.shapes.size, "kind" to if (item.kind == Kind.VIDEO) "video" else "image", "follow" to e.follow)
+        if (item.kind == Kind.IMAGE) {
+            fillMask("brush") { iw, ih -> MarkedArea.of(e.shapes, iw, ih)?.fullMask(iw, ih) ?: error("Nothing is marked") }
+            return
+        }
+        runEdit(e, item) { onProgress ->
+            val area = withContext(Dispatchers.Default) { MarkedArea.of(e.shapes, w, h, e.frameTimeUs) }
+                ?: error("Nothing is marked")
+            // Keep what the current version already fixed and add the new area to it.
+            val before = base.cleaned?.fix
+            val moving = before?.moving.orEmpty()
+            if (!e.follow) {
+                fixVideo(item, e, VideoFix(before?.mark, before?.area?.plus(area) ?: area, moving), onProgress)
+            } else {
+                val found = findMoving(item, e, area) ?: throw NotFollowed()
+                fixVideo(item, e, VideoFix(before?.mark, before?.area, moving + found), onProgress)
+            }
+        }
     }
 
     /**
@@ -536,7 +650,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val bmp = ImageIo.toBitmap(removal.image)
                         val file = ImageIo.writeCache(context, "item${e.id}_v${nextCopy.getAndIncrement()}", bmp)
                         val brushed = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
-                        Version(bmp, merge(base.cleaned, brushed, base.image.width))
+                        Version(bmp, merge(base.cleaned, brushed))
                     }.getOrNull()
                 }
             }
@@ -546,8 +660,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 snack = Snack.RemoveFailed(item(e.id)?.name ?: "")
             } else {
                 pushVersion(cur, v)
-                editor = editor?.copy(mode = EditMode.AUTO)
             }
+        }
+    }
+
+    /** A moving mark was not found again in enough frames, so nothing was changed. */
+    private class NotFollowed : Exception()
+
+    /** Looks for the marked thing in every frame. Null when it can't be followed. */
+    private suspend fun findMoving(item: Item, e: EditorState, area: MarkedArea): MovingArea? {
+        editor = editor?.copy(finding = true)
+        try {
+            val found = MarkFollower.follow(context, item.uri, area, e.versions[0].image, item.durationMs) { p ->
+                viewModelScope.launch { editor = editor?.let { if (it.finding) it.copy(progress = p) else it } }
+            }
+            Telemetry.event(Ev.MARK_FOLLOWED, "found" to ((found?.path?.coverage ?: 0f) * 100).toInt(), "places" to (found?.path?.stops()?.size ?: 0))
+            return found?.let { MovingArea(it.area, it.path) }
+        } finally {
+            editor = editor?.copy(finding = false, progress = 0f)
         }
     }
 
@@ -686,7 +816,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Combines an earlier removal with a brush fill so counts and the changes view stay honest. */
-    private fun merge(prev: Cleaned?, next: Cleaned, @Suppress("UNUSED_PARAMETER") width: Int): Cleaned {
+    private fun merge(prev: Cleaned?, next: Cleaned): Cleaned {
         if (prev == null) return next
         val a = prev.region; val b = next.region
         val x0 = min(a.x, b.x); val y0 = min(a.y, b.y)
@@ -706,7 +836,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             filled >= changed -> Removal.Method.ESTIMATED
             else -> Removal.Method.PARTLY_ESTIMATED
         }
-        return Cleaned(next.file, method, changed, filled, r, mask)
+        return Cleaned(next.file, method, changed, filled, r, mask, next.fix)
     }
 
     /** Pixels the brush re-filled that the first removal had already changed. */
@@ -750,7 +880,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Success holds the cleaned copy, or null when the smear guard kept the original.
                 val result = runCatching {
                     if (item.kind == Kind.VIDEO) {
-                        removeVideo(item, m) { p ->
+                        removeVideo(item, VideoFix(mark = m), VideoIo.posterTimeUs(item.durationMs)) { p ->
                             batch = batch?.copy(currentProgress = p)
                             WorkProgress.update(run, WorkProgress.Status(index, ids.size, p, item.name))
                         }
@@ -826,11 +956,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** True when exporting [c] needs one of today's free saves. */
-    private fun costsASave(c: Cleaned): Boolean = !pro && c !in exported
+    private fun costsASave(c: Cleaned): Boolean = !pro && c.file !in exported
 
     /** Counts [c] against the free saves the first time it leaves the app. */
     private fun spend(c: Cleaned) {
-        if (exported.add(c)) {
+        if (exported.add(c.file)) {
             prefs.countSave()
             prefs.totalExports = prefs.totalExports + 1
             refreshQuota()
