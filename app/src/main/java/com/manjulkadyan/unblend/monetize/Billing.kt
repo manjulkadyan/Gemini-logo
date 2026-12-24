@@ -12,6 +12,7 @@ import com.revenuecat.purchases.Package
 import com.revenuecat.purchases.PurchaseParams
 import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.PurchasesConfiguration
+import com.revenuecat.purchases.PurchasesErrorCode
 import com.revenuecat.purchases.PurchasesTransactionException
 import com.revenuecat.purchases.awaitCustomerInfo
 import com.revenuecat.purchases.awaitOfferings
@@ -54,11 +55,18 @@ object Billing {
             Purchases.configure(PurchasesConfiguration.Builder(context, key).build())
             Purchases.sharedInstance.updatedCustomerInfoListener =
                 com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener { apply(it) }
-            // Links RevenueCat purchases to the same Analytics user, when Firebase runs too.
-            Telemetry.appInstanceId { id ->
-                runCatching { Purchases.sharedInstance.setFirebaseAppInstanceID(id) }
-            }
         }.onFailure(Telemetry::recordError)
+    }
+
+    /**
+     * Links RevenueCat purchases to the same Analytics user, when Firebase runs too. Call only
+     * once Analytics is allowed: asking for its ID creates one.
+     */
+    fun linkAnalytics() {
+        if (!ready) return
+        Telemetry.appInstanceId { id ->
+            runCatching { Purchases.sharedInstance.setFirebaseAppInstanceID(id) }
+        }
     }
 
     /** Refreshes Pro and prices. Safe to call often: RevenueCat caches both. */
@@ -84,6 +92,14 @@ object Billing {
         return p.amountMicros / 1_000_000.0 to p.currencyCode
     }
 
+    /** How many percent a year on the yearly plan saves over twelve months, or null if unknown. */
+    fun yearlySaving(): Int? {
+        val (month, monthCurrency) = priceOf(ProPlan.MONTHLY) ?: return null
+        val (year, yearCurrency) = priceOf(ProPlan.YEARLY) ?: return null
+        if (monthCurrency != yearCurrency || month <= 0) return null
+        return ((1 - year / (12 * month)) * 100).toInt().takeIf { it > 0 }
+    }
+
     private fun packageOf(plan: ProPlan): Package? = when (plan) {
         ProPlan.MONTHLY -> offering?.monthly
         ProPlan.YEARLY -> offering?.annual
@@ -93,6 +109,8 @@ object Billing {
     sealed interface Result {
         data object Purchased : Result
         data object Cancelled : Result
+        /** Google Play waits for the payment, for example a slow UPI or a cash payment. */
+        data object Pending : Result
         data object NotAvailable : Result
         data class Failed(val message: String?) : Result
     }
@@ -106,7 +124,11 @@ object Billing {
             apply(r.customerInfo)
             if (_pro.value) Result.Purchased else Result.Failed(null)
         } catch (e: PurchasesTransactionException) {
-            if (e.userCancelled) Result.Cancelled else Result.Failed(e.message)
+            when {
+                e.userCancelled -> Result.Cancelled
+                e.code == PurchasesErrorCode.PaymentPendingError -> Result.Pending
+                else -> Result.Failed(e.message)
+            }
         } catch (e: Exception) {
             Telemetry.recordError(e)
             Result.Failed(e.message)

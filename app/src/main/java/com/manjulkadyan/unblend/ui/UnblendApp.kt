@@ -168,7 +168,10 @@ private fun SnackHost(vm: MainViewModel, modifier: Modifier) {
             }
             is Snack.RemoveFailed -> {
                 icon = R.drawable.ic_alert
-                stringResource(R.string.remove_failed, middleEllipsis(s.name, 24), stringResource(R.string.video_failed_reason))
+                stringResource(
+                    R.string.remove_failed, middleEllipsis(s.name, 24),
+                    stringResource(if (s.video) R.string.video_failed_reason else R.string.image_failed_reason),
+                )
             }
             is Snack.KeptOriginal -> {
                 icon = R.drawable.ic_alert

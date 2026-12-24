@@ -275,7 +275,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             if (versions == null) {
-                snack = Snack.RemoveFailed(item.name)
+                snack = Snack.RemoveFailed(item.name, item.kind == Kind.VIDEO)
                 back()
                 return@launch
             }
@@ -434,7 +434,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { err ->
                     if (err is CancellationException) throw err
                     editor = cur.copy(working = false, progress = null)
-                    snack = Snack.RemoveFailed(item.name)
+                    snack = Snack.RemoveFailed(item.name, item.kind == Kind.VIDEO)
                 }
         }
         // Runs however the job ends, including when the editor is closed mid-way.
@@ -1160,6 +1160,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Billing.Result.NotAvailable -> {
                     Telemetry.event(Ev.PURCHASE_FAILED, *params, "reason" to "not_available")
                     snack = Snack.Message(R.string.plan_not_available)
+                }
+                Billing.Result.Pending -> {
+                    // Pro turns on by itself when Google Play confirms the payment.
+                    Telemetry.event(Ev.PURCHASE_PENDING, *params)
+                    snack = Snack.Message(R.string.purchase_pending)
                 }
                 is Billing.Result.Failed -> {
                     Telemetry.event(Ev.PURCHASE_FAILED, *params, "reason" to "error")

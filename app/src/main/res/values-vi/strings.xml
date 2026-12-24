@@ -188,6 +188,7 @@
     <string name="save_failed_other">không ghi được tệp. Hãy thử lại.</string>
     <string name="remove_failed">Không xóa được dấu khỏi %1$s: %2$s</string>
     <string name="video_failed_reason">điện thoại này không mã hóa lại được video.</string>
+    <string name="image_failed_reason">không xử lý được ảnh này. Hãy thử lại.</string>
     <string name="nothing_to_save">Chưa có gì để lưu. Hãy xóa dấu trước.</string>
     <string name="kept_original">Đã giữ nguyên %1$s: xóa dấu sẽ để lại vết nhòe.</string>
     <string name="share_failed">Unblend không chuẩn bị được tệp để chia sẻ. Hãy thử lại.</string>
@@ -203,9 +204,11 @@
     <string name="plan_monthly">Hằng tháng</string>
     <string name="plan_monthly_detail">%1$s mỗi tháng</string>
     <string name="plan_yearly">Hằng năm</string>
-    <string name="plan_yearly_detail">%1$s mỗi năm, rẻ hơn 42%% so với hằng tháng</string>
+    <string name="plan_yearly_detail">%1$s mỗi năm, rẻ hơn %2$d%% so với hằng tháng</string>
+    <string name="plan_yearly_detail_plain">%1$s mỗi năm</string>
     <string name="plan_lifetime">Trọn đời</string>
     <string name="plan_lifetime_launch_detail">%1$s một lần, giá ra mắt (giá thường %2$s). Không phải gói đăng ký.</string>
+    <string name="plan_lifetime_launch_detail_plain">%1$s một lần, giá ra mắt. Không phải gói đăng ký.</string>
     <string name="unlock_pro_monthly">Mở khóa Pro với %1$s mỗi tháng</string>
     <string name="unlock_pro_yearly">Mở khóa Pro với %1$s mỗi năm</string>
     <string name="unlock_pro_lifetime">Mở khóa Pro với %1$s</string>
@@ -216,6 +219,7 @@
     <string name="pro_welcome">Chào mừng bạn đến với Pro. Không quảng cáo, không giới hạn mỗi ngày.</string>
     <string name="plan_not_available">Gói này hiện không có sẵn. Hãy thử lại sau.</string>
     <string name="purchase_failed">Giao dịch mua không thành công. Bạn không bị tính phí.</string>
+    <string name="purchase_pending">Google Play vẫn đang xác nhận khoản thanh toán. Pro sẽ bật khi thanh toán hoàn tất.</string>
     <string name="restore_none">Không tìm thấy giao dịch mua Pro cho tài khoản Google này.</string>
     <string name="restore_failed">Không kết nối được với Google Play. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="ad_not_loaded">Chưa có quảng cáo nào sẵn sàng. Hãy thử lại sau giây lát.</string>

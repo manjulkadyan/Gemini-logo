@@ -214,6 +214,7 @@
     <string name="save_failed_other">the file couldn’t be written. Try again.</string>
     <string name="remove_failed">Couldn’t remove the mark from %1$s: %2$s</string>
     <string name="video_failed_reason">the video couldn’t be re-encoded on this phone.</string>
+    <string name="image_failed_reason">this image couldn’t be processed. Try again.</string>
     <string name="nothing_to_save">Nothing to save yet. Remove a mark first.</string>
     <string name="kept_original">Kept %1$s as it was: removing the mark would have left a smear.</string>
     <string name="share_failed">Unblend couldn’t prepare the file to share. Try again.</string>
@@ -238,9 +239,11 @@
     <string name="plan_monthly">Monthly</string>
     <string name="plan_monthly_detail">%1$s a month</string>
     <string name="plan_yearly">Yearly</string>
-    <string name="plan_yearly_detail">%1$s a year, 42%% less than monthly</string>
+    <string name="plan_yearly_detail">%1$s a year, %2$d%% less than monthly</string>
+    <string name="plan_yearly_detail_plain">%1$s a year</string>
     <string name="plan_lifetime">Lifetime</string>
     <string name="plan_lifetime_launch_detail">%1$s once, launch price (normally %2$s). Not a subscription.</string>
+    <string name="plan_lifetime_launch_detail_plain">%1$s once, launch price. Not a subscription.</string>
     <string name="unlock_pro_monthly">Unlock Pro for %1$s a month</string>
     <string name="unlock_pro_yearly">Unlock Pro for %1$s a year</string>
     <string name="unlock_pro_lifetime">Unlock Pro for %1$s</string>
@@ -251,6 +254,7 @@
     <string name="pro_welcome">Welcome to Pro. No ads and no daily limit.</string>
     <string name="plan_not_available">This plan isn’t available right now. Try again later.</string>
     <string name="purchase_failed">The purchase didn’t go through. You weren’t charged.</string>
+    <string name="purchase_pending">Google Play is still confirming your payment. Pro turns on once it clears.</string>
     <string name="restore_none">No Pro purchase was found for this Google account.</string>
     <string name="restore_failed">Couldn’t reach Google Play. Check the connection and try again.</string>
     <string name="ad_not_loaded">No ad is ready yet. Try again in a moment.</string>
