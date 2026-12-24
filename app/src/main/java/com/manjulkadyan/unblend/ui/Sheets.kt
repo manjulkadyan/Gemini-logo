@@ -163,6 +163,7 @@ fun SaveSheet(vm: MainViewModel, req: SaveRequest) {
                 style = Ub.type.bodySm, color = c.inkMuted,
             )
         }
+        LeftOutLine(items, Modifier.padding(top = Space.m))
         if (!vm.hasSaved) {
             Spacer(Modifier.height(Space.m))
             ProvenanceNote()

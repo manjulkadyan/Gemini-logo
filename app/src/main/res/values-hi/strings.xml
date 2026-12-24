@@ -314,4 +314,8 @@
     <string name="location_pick_again">जगह देखने के लिए इसे फिर से चुनें</string>
     <string name="location_other_photo">यह अलग फ़ोटो है। जगह देखने के लिए वही फ़ोटो चुनें।</string>
     <string name="location_not_shared">जगह की जानकारी शेयर नहीं हुई। पिकर में जगह की जानकारी चालू करें और फ़ोटो फिर से चुनें।</string>
+    <string name="left_out_location_camera">सेव की गई कॉपी में जगह और कैमरे की जानकारी नहीं होगी</string>
+    <string name="left_out_location">सेव की गई कॉपी में जगह की जानकारी नहीं होगी</string>
+    <string name="left_out_camera">सेव की गई कॉपी में कैमरे की जानकारी नहीं होगी</string>
+    <string name="left_out_other">सेव की गई कॉपी में छिपा डेटा नहीं होगा</string>
 </resources>

@@ -542,7 +542,7 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         ExactBadge(exactShare(cleaned.changed, cleaned.filled))
     }
     SourceWarning(item)
-    HiddenDataLine(vm, item)
+    HiddenDataLine(vm, item, removed = true)
     if (e.view == EditView.CHANGES) {
         Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.CenterVertically) {

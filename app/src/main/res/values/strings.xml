@@ -348,4 +348,8 @@
     <string name="location_pick_again">Choose it again to see the location</string>
     <string name="location_other_photo">That’s a different photo. Choose the same one to see its location.</string>
     <string name="location_not_shared">The location wasn’t shared. Turn on location in the picker and choose the photo again.</string>
+    <string name="left_out_location_camera">The saved copy leaves out the location and camera data</string>
+    <string name="left_out_location">The saved copy leaves out the location</string>
+    <string name="left_out_camera">The saved copy leaves out the camera data</string>
+    <string name="left_out_other">The saved copy leaves out the hidden data</string>
 </resources>

@@ -300,4 +300,8 @@
     <string name="location_pick_again">Chọn lại ảnh để xem vị trí</string>
     <string name="location_other_photo">Đó là ảnh khác. Hãy chọn đúng ảnh này để xem vị trí.</string>
     <string name="location_not_shared">Vị trí chưa được chia sẻ. Hãy bật vị trí trong trình chọn rồi chọn lại ảnh.</string>
+    <string name="left_out_location_camera">Bản sao đã lưu không có vị trí và dữ liệu máy ảnh</string>
+    <string name="left_out_location">Bản sao đã lưu không có vị trí</string>
+    <string name="left_out_camera">Bản sao đã lưu không có dữ liệu máy ảnh</string>
+    <string name="left_out_other">Bản sao đã lưu không có dữ liệu ẩn</string>
 </resources>

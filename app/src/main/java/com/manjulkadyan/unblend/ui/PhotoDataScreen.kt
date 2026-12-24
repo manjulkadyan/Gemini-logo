@@ -61,7 +61,8 @@ fun PhotoDataScreen(vm: MainViewModel, id: Long) {
                 )
             }
         }
-        if (!data.isEmpty) {
+        // Only for location or camera data, so this never turns into a tool that just strips AI labels.
+        if (data.hasLocation || data.hasCamera) {
             Column(Modifier.fillMaxWidth().background(c.surface)) {
                 Hairline()
                 Column(Modifier.navigationBarsPadding().padding(Space.l)) {
@@ -123,12 +124,15 @@ private fun HiddenLocationRow(vm: MainViewModel, item: Item) {
     }
 }
 
-/** One line in the editor when the photo carries hidden data, with a way to see it. */
+/**
+ * One line in the editor when the photo carries hidden data, with a way to see it. Once the mark
+ * is [removed] the line is about the copy, which leaves the data out.
+ */
 @Composable
-fun HiddenDataLine(vm: MainViewModel, item: Item) {
+fun HiddenDataLine(vm: MainViewModel, item: Item, removed: Boolean = false) {
     if (item.kind != Kind.IMAGE || item.photo.isEmpty) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        StatusLine(R.drawable.ic_info, stringResource(summary(item.photo)), Ub.colors.inkMuted, Modifier.weight(1f))
+        StatusLine(R.drawable.ic_info, stringResource(if (removed) leftOut(listOf(item.photo)) else summary(item.photo)), Ub.colors.inkMuted, Modifier.weight(1f))
         QuietButton(stringResource(R.string.see_hidden_data), { vm.openPhotoData(item.id) })
     }
 }
@@ -138,4 +142,23 @@ private fun summary(d: PhotoData): Int = when {
     d.hasLocation -> R.string.holds_location
     d.hasCamera -> R.string.holds_camera
     else -> R.string.holds_other
+}
+
+/** Says in the save sheet which hidden data the saved copies leave out. Draws nothing when there is none. */
+@Composable
+fun LeftOutLine(items: List<Item>, modifier: Modifier = Modifier) {
+    val found = items.map { it.photo }.filterNot { it.isEmpty }
+    if (found.isEmpty()) return
+    StatusLine(R.drawable.ic_check, stringResource(leftOut(found)), Ub.colors.restored, modifier)
+}
+
+private fun leftOut(found: List<PhotoData>): Int {
+    val location = found.any { it.hasLocation }
+    val camera = found.any { it.hasCamera }
+    return when {
+        location && camera -> R.string.left_out_location_camera
+        location -> R.string.left_out_location
+        camera -> R.string.left_out_camera
+        else -> R.string.left_out_other
+    }
 }

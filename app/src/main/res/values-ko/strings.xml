@@ -300,4 +300,8 @@
     <string name="location_pick_again">위치를 보려면 다시 선택</string>
     <string name="location_other_photo">다른 사진입니다. 위치를 보려면 같은 사진을 선택하세요.</string>
     <string name="location_not_shared">위치가 공유되지 않았습니다. 선택 도구에서 위치를 켜고 사진을 다시 선택하세요.</string>
+    <string name="left_out_location_camera">저장된 사본에는 위치와 카메라 정보가 들어가지 않습니다</string>
+    <string name="left_out_location">저장된 사본에는 위치 정보가 들어가지 않습니다</string>
+    <string name="left_out_camera">저장된 사본에는 카메라 정보가 들어가지 않습니다</string>
+    <string name="left_out_other">저장된 사본에는 숨은 정보가 들어가지 않습니다</string>
 </resources>
