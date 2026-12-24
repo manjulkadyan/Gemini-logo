@@ -284,7 +284,9 @@
     <string name="faces_none">얼굴을 찾지 못함</string>
     <string name="faces_none_body">흐리게 할 얼굴 위에 한 손가락으로 타원을 그리세요.</string>
     <string name="faces_hint">빨간색 얼굴이 흐려집니다. 제외하려면 얼굴을 탭하고, 빠진 얼굴에는 타원을 그리세요.</string>
-    <string name="faces_failed">이 이미지에서 얼굴을 찾을 수 없습니다. 얼굴 위에 직접 타원을 그리세요.</string>
+    <string name="faces_downloading">얼굴 찾기 도구 다운로드 중, 한 번만 필요</string>
+    <string name="faces_not_checked">얼굴을 찾을 수 없음</string>
+    <string name="faces_failed">얼굴을 찾을 수 없습니다. 처음 한 번은 인터넷 연결이 필요합니다. 얼굴 위에 직접 타원을 그릴 수도 있습니다.</string>
     <string name="faces_select_all">모두 선택</string>
     <string name="faces_select_none">선택 해제</string>
     <string name="blur_faces_none">얼굴 흐리게</string>

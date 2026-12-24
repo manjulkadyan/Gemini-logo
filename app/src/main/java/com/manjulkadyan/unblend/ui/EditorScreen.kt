@@ -227,8 +227,8 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
         val chip: Pair<String, Int>? = when {
             brushing -> null
             facing -> when (val n = e.faces?.size) {
-                null -> stringResource(R.string.faces_looking)
-                0 -> stringResource(R.string.faces_none)
+                null -> stringResource(if (e.facesDownloading) R.string.faces_downloading else R.string.faces_looking)
+                0 -> stringResource(if (e.facesFailed) R.string.faces_not_checked else R.string.faces_none)
                 else -> pluralStringResource(R.plurals.faces_found, n, n)
             } to R.drawable.ic_face
             d != null -> stringResource(R.string.mark_found_at, placeLabel(placeOf(d.region, bmp.width, bmp.height))) to R.drawable.ic_find
@@ -584,14 +584,20 @@ private fun FacesPanel(vm: MainViewModel, item: Item, e: EditorState) {
     )
     Spacer(Modifier.height(Space.m))
     if (faces == null || e.working) {
-        Text(stringResource(if (faces == null) R.string.faces_looking else R.string.working), style = Ub.type.caption, color = c.inkMuted)
+        val status = when {
+            e.facesDownloading -> R.string.faces_downloading
+            faces == null -> R.string.faces_looking
+            else -> R.string.working
+        }
+        Text(stringResource(status), style = Ub.type.caption, color = c.inkMuted)
         Spacer(Modifier.height(Space.xs))
         ThinProgress(0.5f)
         Spacer(Modifier.height(Space.m))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         val all = !faces.isNullOrEmpty() && e.facesOn == faces.size
-        SecondaryButton(
+        if (e.facesFailed) SecondaryButton(stringResource(R.string.retry), vm::findFaces, Modifier.weight(1f), enabled = !e.working)
+        else SecondaryButton(
             stringResource(if (all) R.string.faces_select_none else R.string.faces_select_all), { vm.selectAllFaces(!all) },
             Modifier.weight(1f), enabled = !faces.isNullOrEmpty() && !e.working,
         )

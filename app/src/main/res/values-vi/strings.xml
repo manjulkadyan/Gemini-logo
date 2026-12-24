@@ -284,7 +284,9 @@
     <string name="faces_none">Không tìm thấy khuôn mặt</string>
     <string name="faces_none_body">Dùng một ngón tay vẽ hình bầu dục lên khuôn mặt để làm mờ.</string>
     <string name="faces_hint">Khuôn mặt màu đỏ sẽ được làm mờ. Chạm vào khuôn mặt để bỏ qua, hoặc vẽ hình bầu dục lên khuôn mặt bị sót.</string>
-    <string name="faces_failed">Unblend không tìm được khuôn mặt trong ảnh này. Hãy tự vẽ hình bầu dục lên chúng.</string>
+    <string name="faces_downloading">Đang tải công cụ tìm khuôn mặt, chỉ một lần</string>
+    <string name="faces_not_checked">Không tìm được khuôn mặt</string>
+    <string name="faces_failed">Unblend không tìm được khuôn mặt. Lần đầu cần có kết nối mạng. Bạn vẫn có thể tự vẽ hình bầu dục lên chúng.</string>
     <string name="faces_select_all">Chọn tất cả</string>
     <string name="faces_select_none">Bỏ chọn</string>
     <string name="blur_faces_none">Làm mờ khuôn mặt</string>

@@ -299,7 +299,9 @@
     <string name="faces_none">कोई चेहरा नहीं मिला</string>
     <string name="faces_none_body">किसी चेहरे को धुंधला करने के लिए उस पर एक उंगली से घेरा बनाएं।</string>
     <string name="faces_hint">लाल चेहरे धुंधले होंगे। किसी चेहरे को छोड़ने के लिए उस पर टैप करें, या छूटे हुए चेहरे पर घेरा बनाएं।</string>
-    <string name="faces_failed">Unblend इस इमेज में चेहरे नहीं ढूंढ सका। उन पर खुद घेरा बनाएं।</string>
+    <string name="faces_downloading">फ़ेस फ़ाइंडर डाउनलोड हो रहा है, सिर्फ़ एक बार</string>
+    <string name="faces_not_checked">चेहरे नहीं ढूंढे जा सके</string>
+    <string name="faces_failed">Unblend चेहरे नहीं ढूंढ सका। पहली बार इंटरनेट चाहिए। आप फिर भी उन पर घेरा बना सकते हैं।</string>
     <string name="faces_select_all">सभी चुनें</string>
     <string name="faces_select_none">कोई न चुनें</string>
     <string name="blur_faces_none">चेहरे धुंधले करें</string>

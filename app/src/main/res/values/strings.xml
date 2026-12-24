@@ -333,7 +333,9 @@
     <string name="faces_none">No faces found</string>
     <string name="faces_none_body">Draw an oval over a face with one finger to blur it.</string>
     <string name="faces_hint">Red faces get blurred. Tap a face to leave it out, or draw an oval over one that was missed.</string>
-    <string name="faces_failed">Unblend couldn’t look for faces in this image. Draw ovals over them instead.</string>
+    <string name="faces_downloading">Downloading the face finder, one time only</string>
+    <string name="faces_not_checked">Couldn’t look for faces</string>
+    <string name="faces_failed">Unblend couldn’t look for faces. The first time needs an internet connection. You can still draw ovals over them.</string>
     <string name="faces_select_all">Select all</string>
     <string name="faces_select_none">Select none</string>
     <string name="blur_faces_none">Blur faces</string>

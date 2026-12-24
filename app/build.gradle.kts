@@ -94,8 +94,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // Face detection for the face blur, with the model inside the app so it works offline.
-    implementation("com.google.mlkit:face-detection:16.1.7")
+    // Face detection for the face blur. Google Play services downloads and keeps the model, so it
+    // adds under 1 MB here. The bundled com.google.mlkit:face-detection adds about 7 MB.
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
+    implementation("com.google.android.gms:play-services-base:18.5.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     // Google Play's in-app review prompt.
     implementation("com.google.android.play:review-ktx:2.0.2")

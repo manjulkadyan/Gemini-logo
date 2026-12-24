@@ -36,6 +36,7 @@ import com.manjulkadyan.unblend.ui.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -365,7 +366,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editor = e.copy(
             index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
             mode = if (v.cleaned != null) EditMode.AUTO else e.mode, strokes = emptyList(), brushedPixels = 0,
-            faces = null,
+            faces = null, facesFailed = false, facesDownloading = false,
         )
         setCleaned(e.id, v.cleaned)
         if (editor?.mode == EditMode.FACES) findFaces()
@@ -429,7 +430,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         while (list.size > cap) list = listOf(list[0]) + list.drop(2)
         editor = e.copy(
             versions = list, index = list.size - 1, view = EditView.COMPARE, working = false, progress = null,
-            strokes = emptyList(), brushedPixels = 0, faces = null,
+            strokes = emptyList(), brushedPixels = 0,
+            faces = null, facesFailed = false, facesDownloading = false,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -519,24 +521,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // Faces
 
-    /** Looks for faces in the current version, once. */
-    private fun findFaces() {
+    /** Looks for faces in the current version. Does it once, or again after it failed. */
+    fun findFaces() {
         val e = editor ?: return
         val image = e.current?.image ?: return
-        if (e.faces != null) return
+        if (e.faces != null && !e.facesFailed) return
+        val drawn = e.faces.orEmpty()
+        editor = e.copy(faces = null, facesFailed = false, facesDownloading = false)
         facesJob?.cancel()
         facesJob = viewModelScope.launch {
-            val found = withContext(Dispatchers.Default) {
-                heavy.withPermit { runCatching { FaceFinder.find(image) } }
+            // Another edit or an undo makes the result worthless: it belongs to an older version.
+            fun current() = editor?.takeIf { it.current?.image === image && it.faces == null }
+            val found = runCatching {
+                FaceFinder.prepare(context) { current()?.let { editor = it.copy(facesDownloading = true) } }
+                current()?.let { editor = it.copy(facesDownloading = false) }
+                withContext(Dispatchers.Default) { heavy.withPermit { FaceFinder.find(image) } }
             }
-            val cur = editor ?: return@launch
-            // Another edit or an undo came first: these faces belong to an older version.
-            if (cur.current?.image !== image || cur.faces != null) return@launch
+            // Thrown when this job was cancelled; a download timeout is a failure like any other.
+            ensureActive()
+            val cur = current() ?: return@launch
             found.exceptionOrNull()?.let {
                 Telemetry.recordError(it)
                 snack = Snack.Message(R.string.faces_failed)
             }
-            editor = cur.copy(faces = found.getOrDefault(emptyList()).map { FaceSpot(it) })
+            editor = cur.copy(
+                faces = found.getOrDefault(emptyList()).map { FaceSpot(it) } + drawn,
+                facesFailed = found.isFailure, facesDownloading = false,
+            )
         }
     }
 

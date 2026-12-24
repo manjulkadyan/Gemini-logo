@@ -13,7 +13,8 @@ An Android app that takes the visible AI mark off images and videos, fully offli
   frame on the GPU (Media3 Transformer). Sound is kept. Copies go to `Movies/Unblend`.
 - **Brush.** Paint over anything the auto pass missed and it is filled from the surroundings.
 - **Face blur.** Finds the faces in an image and blurs the ones you leave selected. Draw an oval over a
-  face it missed. Works offline, with a detection model inside the app. Images only.
+  face it missed. The
+  detection model downloads on first use and works offline after that. Images only.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
@@ -173,8 +174,9 @@ UNBLEND_SAMPLES=/path/to/images UNBLEND_OUT=/tmp/out ./gradlew :core:test --test
 
 ### Face detection and the Play data safety form
 
-Faces are found by Google's ML Kit (`com.google.mlkit:face-detection`) with its model bundled, so no
-image leaves the phone. ML Kit does send Google usage and diagnostic data, such as the device model,
+Faces are found by Google's ML Kit (`play-services-mlkit-face-detection`) on the phone, so no image
+leaves it. Google Play services downloads the model on first use. Without Play services or a connection
+the search fails, and ovals can still be drawn by hand. ML Kit does send Google usage and diagnostic data, such as the device model,
 the app version and how long a call took. Google lists what to declare in
 [ML Kit's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
 

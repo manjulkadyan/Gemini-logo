@@ -134,6 +134,10 @@ data class EditorState(
     val showMark: Boolean = true,
     /** Faces in the current version, null until they are looked for. */
     val faces: List<FaceSpot>? = null,
+    /** The face model is being downloaded, which happens once. */
+    val facesDownloading: Boolean = false,
+    /** The last look for faces failed, so an empty [faces] doesn't mean there are none. */
+    val facesFailed: Boolean = false,
     val working: Boolean = false,
     val progress: Float? = null,
 ) {
