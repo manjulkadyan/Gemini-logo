@@ -21,6 +21,20 @@ class OverlayMark(
     /** Pixels the removal changes. */
     val coverage: Int get() = alpha.count { it > 0f }
 
+    /**
+     * True when [filled] replaced nearly all of the mark, by strength rather than by pixel count:
+     * the faint rim around a mark that was brushed over is not a mark anyone still sees.
+     */
+    fun isCoveredBy(filled: MarkedArea): Boolean {
+        var all = 0f
+        var gone = 0f
+        for (i in alpha.indices) {
+            all += alpha[i]
+            if (filled.contains(x + i % width, y + i / width)) gone += alpha[i]
+        }
+        return all > 0f && gone >= COVERED_SHARE * all
+    }
+
     /** Reverses the blend in place. Returns the number of changed pixels. */
     fun apply(image: RgbImage): Int {
         var changed = 0
@@ -47,6 +61,7 @@ class OverlayMark(
 
     companion object {
         const val MAX_ALPHA = 0.99f
+        private const val COVERED_SHARE = 0.9f
 
         fun from(d: Detection): OverlayMark =
             OverlayMark(d.x, d.y, d.size, d.size, AlphaUnblender.effectiveAlpha(d), learned = false)
