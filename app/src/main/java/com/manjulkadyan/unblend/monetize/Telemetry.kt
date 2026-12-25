@@ -131,6 +131,7 @@ object Ev {
     const val OBJECTS_ERASED = "objects_erased"
     const val TEXT_SEARCHED = "text_searched"
     const val TEXT_REMOVED = "text_removed"
+    const val FACES_BLURRED = "faces_blurred"
     const val MARK_FOLLOWED = "mark_followed"
     const val PREVIEW_PLAYED = "preview_played"
     const val AREA_FILLED = "area_filled"

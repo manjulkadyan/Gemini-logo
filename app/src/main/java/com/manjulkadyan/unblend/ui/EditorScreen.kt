@@ -77,6 +77,7 @@ import com.manjulkadyan.unblend.Cleaned
 import com.manjulkadyan.unblend.EditMode
 import com.manjulkadyan.unblend.EditView
 import com.manjulkadyan.unblend.EditorState
+import com.manjulkadyan.unblend.FaceSpot
 import com.manjulkadyan.unblend.Item
 import com.manjulkadyan.unblend.Kind
 import com.manjulkadyan.unblend.MainViewModel
@@ -88,6 +89,7 @@ import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkPoint
 import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.MovingArea
+import com.manjulkadyan.unblend.core.Oval
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.TextBox
@@ -135,6 +137,7 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
                     e.mode == EditMode.BRUSH -> BrushPanel(vm, item, e)
                     e.mode == EditMode.OBJECT -> ObjectPanel(vm, item, e)
                     e.mode == EditMode.TEXT -> TextPanel(vm, item, e)
+                    e.mode == EditMode.FACES -> FacesPanel(vm, item, e)
                     else -> AutoPanel(vm, item, e)
                 }
             }
@@ -158,6 +161,8 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
     val filmArgb = c.markFilm.toArgb()
     val picked = remember(e.objects, filmArgb) { e.objects.map { it.area to maskOverlay(it.area.mask, it.area.region.width, it.area.region.height, filmArgb) } }
     val text = if (e.mode == EditMode.TEXT) e.text as? TextSearch.Found else null
+    val facing = e.mode == EditMode.FACES
+    var drawing by remember { mutableStateOf<Rect?>(null) }
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas)) {
         val pad = with(density) { Space.l.toPx() }
@@ -187,7 +192,7 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
 
         Canvas(
             Modifier.fillMaxSize()
-                .then(if (brushing) Modifier.systemGestureExclusion { exclusion } else Modifier)
+                .then(if (brushing || facing) Modifier.systemGestureExclusion { exclusion } else Modifier)
                 .pointerInput(brushing, e.tool, e.brushPx, scale, left, top) {
                     if (!brushing) return@pointerInput
                     awaitEachGesture {
@@ -213,6 +218,26 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                             ?: boxes.indexOfFirst { it.contains(q.x, q.y, near) }
                         if (hit >= 0) vm.toggleText(hit)
                     }
+                }
+                .pointerInput(facing, scale, left, top) {
+                    if (!facing) return@pointerInput
+                    // An oval fills the box between where the finger went down and where it is now.
+                    detectDragGestures(
+                        onDragStart = { drawing = Rect(it, it) },
+                        onDrag = { change, _ -> drawing = drawing?.let { Rect(it.topLeft, change.position) } },
+                        onDragEnd = {
+                            drawing?.let { d ->
+                                val at = toImage(d.center)
+                                vm.addFace(Oval(at.x, at.y, abs(d.width) / 2f / scale, abs(d.height) / 2f / scale))
+                            }
+                            drawing = null
+                        },
+                        onDragCancel = { drawing = null },
+                    )
+                }
+                .pointerInput(facing, scale, left, top) {
+                    if (!facing) return@pointerInput
+                    detectTapGestures { p -> toImage(p).let { vm.toggleFace(it.x, it.y) } }
                 },
         ) {
             drawImage(
@@ -253,6 +278,13 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                     style = Stroke(1.5.dp.toPx(), pathEffect = if (on) null else PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
                 )
             }
+            if (facing) {
+                e.faces.orEmpty().forEach { drawFace(it, left, top, scale, c.mark, c.markFilm) }
+                drawing?.let { r ->
+                    val box = Rect(min(r.left, r.right), min(r.top, r.bottom), max(r.left, r.right), max(r.top, r.bottom))
+                    drawOval(c.markFilm, box.topLeft, box.size)
+                }
+            }
         }
         if (brushing) {
             // A layer of its own, so the eraser clears the film and not the picture, and
@@ -277,6 +309,11 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
             }
         }
         val chip: Pair<String, Int>? = when {
+            facing -> when (val n = e.faces?.count { !it.drawn }) {
+                null -> stringResource(if (e.facesDownloading) R.string.faces_downloading else R.string.faces_looking)
+                0 -> stringResource(if (e.facesFailed) R.string.faces_not_checked else R.string.faces_none)
+                else -> pluralStringResource(R.plurals.faces_found, n, n)
+            } to R.drawable.ic_face
             e.mode != EditMode.AUTO -> null
             d != null -> stringResource(R.string.mark_found_at, placeLabel(placeOf(d.region, bmp.width, bmp.height))) to R.drawable.ic_find
             else -> stringResource(R.string.no_mark_found) to R.drawable.ic_not_found
@@ -304,6 +341,22 @@ private fun outline(box: TextBox, toScreen: (Float, Float) -> Offset) = Path().a
         if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
     }
     close()
+}
+
+/** A filled red oval for a face that will be blurred, a dashed white one for a face left alone. */
+private fun DrawScope.drawFace(face: FaceSpot, left: Float, top: Float, scale: Float, mark: Color, film: Color) {
+    val o = face.oval
+    val at = Offset(left + (o.cx - o.rx) * scale, top + (o.cy - o.ry) * scale)
+    val size = Size(2 * o.rx * scale, 2 * o.ry * scale)
+    if (face.on) {
+        drawOval(film, at, size)
+        drawOval(mark, at, size, style = Stroke(1.5.dp.toPx()))
+    } else {
+        val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+        // A dark line under the white one keeps it visible on bright skin.
+        drawOval(Color.Black.copy(alpha = 0.5f), at, size, style = Stroke(3.dp.toPx(), pathEffect = dash))
+        drawOval(Color.White, at, size, style = Stroke(1.5.dp.toPx(), pathEffect = dash))
+    }
 }
 
 private fun DrawScope.drawStroke(points: List<Offset>, width: Float, color: Color, blend: BlendMode) {
@@ -347,7 +400,8 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
     var loupeOn by remember { mutableStateOf(false) }
     var loupe by remember { mutableStateOf<Offset?>(null) }
     val density = LocalDensity.current
-    val r = cleaned.region
+    val r = cleaned.touched
+    val markRegion = cleaned.region
     val iw = afterBmp.width
     val ih = afterBmp.height
 
@@ -361,6 +415,8 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
             var cropW = max(regionMax * 2.6f, boxW / 4f).coerceAtMost(iw.toFloat())
             var cropH = cropW * boxH / boxW
             if (cropH > ih) { cropH = ih.toFloat(); cropW = min(iw.toFloat(), cropH * boxW / boxH) }
+            // Faces can be far apart: when the crop would cut some off, show the whole image.
+            if (cropW < r.width || cropH < r.height) { cropW = iw.toFloat(); cropH = ih.toFloat() }
             val zoom = min(boxW / cropW, boxH / cropH)
             val cx = r.x + r.width / 2f
             val cy = r.y + r.height / 2f
@@ -397,21 +453,28 @@ private fun CompareCanvas(item: Item, e: EditorState, changes: Boolean) {
             ) {
                 if (changes) {
                     drawImage(after, IntOffset(sx, sy), src, dstOffset, dstSize, filterQuality = quality)
-                    val ox = left + (r.x - sx) * zoom
-                    val oy = top + (r.y - sy) * zoom
+                    val ox = left + (markRegion.x - sx) * zoom
+                    val oy = top + (markRegion.y - sy) * zoom
                     clipRect(left, top, left + dstW, top + dstH) {
                         if (filledOverlay != null) {
                             drawImage(
                                 filledOverlay, dstOffset = IntOffset(ox.roundToInt(), oy.roundToInt()),
-                                dstSize = IntSize((r.width * zoom).roundToInt(), (r.height * zoom).roundToInt()),
+                                dstSize = IntSize((markRegion.width * zoom).roundToInt(), (markRegion.height * zoom).roundToInt()),
                                 filterQuality = FilterQuality.None,
                             )
                         }
-                        drawRect(
+                        if (markRegion.width > 0) drawRect(
                             c.restored, topLeft = Offset(ox, oy),
-                            size = Size(r.width * zoom, r.height * zoom),
+                            size = Size(markRegion.width * zoom, markRegion.height * zoom),
                             style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
                         )
+                        cleaned.faces.forEach { f ->
+                            drawOval(
+                                c.mark, topLeft = Offset(left + (f.x - sx) * zoom, top + (f.y - sy) * zoom),
+                                size = Size(f.width * zoom, f.height * zoom),
+                                style = Stroke(1.5.dp.toPx()),
+                            )
+                        }
                     }
                 } else {
                     drawImage(before, IntOffset(sx, sy), src, dstOffset, dstSize, filterQuality = quality)
@@ -525,6 +588,7 @@ private fun ModeSwitch(vm: MainViewModel, item: Item, e: EditorState) {
                     EditMode.BRUSH -> R.string.mode_by_hand
                     EditMode.OBJECT -> R.string.mode_object
                     EditMode.TEXT -> R.string.mode_text
+                    EditMode.FACES -> R.string.mode_faces
                 },
             )
         },
@@ -721,6 +785,41 @@ private fun FollowedStrip(m: MovingArea, durationMs: Long) {
 }
 
 @Composable
+private fun FacesPanel(vm: MainViewModel, item: Item, e: EditorState) {
+    val c = Ub.colors
+    ModeSwitch(vm, item, e)
+    val faces = e.faces
+    Text(
+        stringResource(if (faces != null && faces.isEmpty()) R.string.faces_none_body else R.string.faces_hint),
+        style = Ub.type.bodySm, color = c.inkMuted,
+    )
+    Spacer(Modifier.height(Space.m))
+    if (faces == null || e.working) {
+        val status = when {
+            e.facesDownloading -> R.string.faces_downloading
+            faces == null -> R.string.faces_looking
+            else -> R.string.working
+        }
+        Text(stringResource(status), style = Ub.type.caption, color = c.inkMuted)
+        Spacer(Modifier.height(Space.xs))
+        ThinProgress(0.5f)
+        Spacer(Modifier.height(Space.m))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        val all = !faces.isNullOrEmpty() && e.facesOn == faces.size
+        if (e.facesFailed) SecondaryButton(stringResource(R.string.retry), vm::findFaces, Modifier.weight(1f), enabled = !e.working)
+        else SecondaryButton(
+            stringResource(if (all) R.string.faces_select_none else R.string.faces_select_all), { vm.selectAllFaces(!all) },
+            Modifier.weight(1f), enabled = !faces.isNullOrEmpty() && !e.working,
+        )
+        PrimaryButton(
+            if (e.facesOn == 0) stringResource(R.string.blur_faces_none) else pluralStringResource(R.plurals.blur_faces, e.facesOn, e.facesOn),
+            vm::blurFaces, Modifier.weight(1.4f), enabled = e.facesOn > 0 && !e.working,
+        )
+    }
+}
+
+@Composable
 private fun ObjectPanel(vm: MainViewModel, item: Item, e: EditorState) {
     ModeSwitch(vm, item, e)
     val ready = e.objects.isNotEmpty() && e.tap == null && !e.working
@@ -812,6 +911,58 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     val cleaned = e.current?.cleaned ?: return
     // Keeps marking by hand in reach after a removal, to touch up what it left behind.
     ModeSwitch(vm, item, e)
+    if (cleaned.faces.isNotEmpty()) {
+        StatusLine(R.drawable.ic_face, pluralStringResource(R.plurals.faces_blurred, cleaned.faces.size, cleaned.faces.size), c.restored, strong = true)
+        Spacer(Modifier.height(Space.xs))
+        Text(stringResource(R.string.faces_blurred_body), style = Ub.type.bodySm, color = c.inkMuted)
+        Spacer(Modifier.height(Space.s))
+    }
+    if (!cleaned.facesOnly) RemovalResult(item, cleaned)
+    SourceWarning(item)
+    HiddenDataLine(vm, item, removed = true)
+    if (e.view == EditView.CHANGES && !cleaned.facesOnly) {
+        Spacer(Modifier.height(Space.s))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LegendSwatch(dashed = true)
+            Spacer(Modifier.width(Space.s))
+            Text(stringResource(R.string.legend_exact), style = Ub.type.caption, color = c.ink)
+            Spacer(Modifier.width(Space.l))
+            LegendSwatch(dashed = false)
+            Spacer(Modifier.width(Space.s))
+            Text(stringResource(R.string.legend_estimate), style = Ub.type.caption, color = c.ink)
+        }
+    }
+    Spacer(Modifier.height(Space.m))
+    // Blurring faces first must not leave the mark without a way to remove it.
+    if (item.kind == Kind.IMAGE && item.markLeft) {
+        SecondaryButton(stringResource(R.string.remove_mark), vm::removeMark, Modifier.fillMaxWidth(), enabled = !e.working)
+        Spacer(Modifier.height(Space.s))
+    }
+    if (item.kind == Kind.VIDEO) {
+        val playing = e.view == EditView.PLAY
+        SecondaryButton(
+            stringResource(if (playing) R.string.back_to_compare else R.string.play_cleaned), vm::togglePlay,
+            Modifier.fillMaxWidth(), icon = if (playing) R.drawable.ic_compare else R.drawable.ic_play,
+        )
+        Spacer(Modifier.height(Space.s))
+    }
+    QuotaBar(vm, listOf(item.id))
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+        UbIconButton(
+            R.drawable.ic_eye, stringResource(R.string.show_changes), vm::toggleChanges,
+            toggled = e.view == EditView.CHANGES,
+        )
+        UbIconButton(R.drawable.ic_share, stringResource(R.string.share), { vm.share(item.id) })
+        if (item.kind == Kind.IMAGE) {
+            UbIconButton(R.drawable.ic_copy, stringResource(R.string.copy_image), { vm.copy(item.id) })
+        }
+        PrimaryButton(stringResource(R.string.save_copy), { vm.requestSave(listOf(item.id)) }, Modifier.weight(1f), icon = R.drawable.ic_save)
+    }
+}
+
+@Composable
+private fun RemovalResult(item: Item, cleaned: Cleaned) {
+    val c = Ub.colors
     val (icon, title) = when (cleaned.method) {
         Removal.Method.EXACT -> R.drawable.ic_check to stringResource(R.string.removed_exactly)
         Removal.Method.PARTLY_ESTIMATED -> R.drawable.ic_estimate to stringResource(R.string.removed_partly)
@@ -836,41 +987,6 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     if (item.kind == Kind.IMAGE && cleaned.method != Removal.Method.ESTIMATED && cleaned.changed > 0) {
         Spacer(Modifier.height(Space.s))
         ExactBadge(exactShare(cleaned.changed, cleaned.filled))
-    }
-    SourceWarning(item)
-    HiddenDataLine(vm, item, removed = true)
-    if (e.view == EditView.CHANGES) {
-        Spacer(Modifier.height(Space.s))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LegendSwatch(dashed = true)
-            Spacer(Modifier.width(Space.s))
-            Text(stringResource(R.string.legend_exact), style = Ub.type.caption, color = c.ink)
-            Spacer(Modifier.width(Space.l))
-            LegendSwatch(dashed = false)
-            Spacer(Modifier.width(Space.s))
-            Text(stringResource(R.string.legend_estimate), style = Ub.type.caption, color = c.ink)
-        }
-    }
-    Spacer(Modifier.height(Space.m))
-    if (item.kind == Kind.VIDEO) {
-        val playing = e.view == EditView.PLAY
-        SecondaryButton(
-            stringResource(if (playing) R.string.back_to_compare else R.string.play_cleaned), vm::togglePlay,
-            Modifier.fillMaxWidth(), icon = if (playing) R.drawable.ic_compare else R.drawable.ic_play,
-        )
-        Spacer(Modifier.height(Space.s))
-    }
-    QuotaBar(vm, listOf(item.id))
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-        UbIconButton(
-            R.drawable.ic_eye, stringResource(R.string.show_changes), vm::toggleChanges,
-            toggled = e.view == EditView.CHANGES,
-        )
-        UbIconButton(R.drawable.ic_share, stringResource(R.string.share), { vm.share(item.id) })
-        if (item.kind == Kind.IMAGE) {
-            UbIconButton(R.drawable.ic_copy, stringResource(R.string.copy_image), { vm.copy(item.id) })
-        }
-        PrimaryButton(stringResource(R.string.save_copy), { vm.requestSave(listOf(item.id)) }, Modifier.weight(1f), icon = R.drawable.ic_save)
     }
 }
 

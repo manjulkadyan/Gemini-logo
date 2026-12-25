@@ -18,6 +18,8 @@ data class RecentEntry(
     val method: Removal.Method,
     val savedAt: Long,
     val thumb: File,
+    /** True when only faces were blurred, so [method] says nothing. */
+    val facesOnly: Boolean = false,
 )
 
 /**
@@ -84,7 +86,8 @@ class RecentStore(context: Context) {
             arr.put(
                 JSONObject()
                     .put("id", e.id).put("uri", e.uri.toString()).put("name", e.name).put("mime", e.mime)
-                    .put("method", e.method.name).put("savedAt", e.savedAt).put("thumb", e.thumb.name),
+                    .put("method", e.method.name).put("savedAt", e.savedAt).put("thumb", e.thumb.name)
+                    .put("facesOnly", e.facesOnly),
             )
         }
         val tmp = File(dir, "index.json.tmp")
@@ -100,6 +103,7 @@ class RecentStore(context: Context) {
         method = Removal.Method.valueOf(o.getString("method")),
         savedAt = o.getLong("savedAt"),
         thumb = File(dir, o.getString("thumb")),
+        facesOnly = o.optBoolean("facesOnly"),
     )
 
     private companion object {

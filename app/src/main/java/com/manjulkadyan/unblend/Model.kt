@@ -5,6 +5,7 @@ import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.ObjectSelection
+import com.manjulkadyan.unblend.core.Oval
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.PhotoData
 import com.manjulkadyan.unblend.core.Region
@@ -45,9 +46,24 @@ class Cleaned(
     val filled: Int,
     val region: Region,
     val filledMask: BooleanArray,
+    /** The area of each blurred face. Not counted in [changed] or [filled], which are about marks. */
+    val faces: List<Region> = emptyList(),
     /** What was done to every frame. Null for an image. */
     val fix: VideoFix? = null,
-)
+) {
+    /** True when faces were blurred and no mark was removed yet. */
+    val facesOnly: Boolean get() = faces.isNotEmpty() && changed == 0
+
+    /** Everything that changed: the mark and the blurred faces. */
+    val touched: Region
+        get() {
+            val all = if (region.width > 0) faces + region else faces
+            if (all.isEmpty()) return region
+            val x = all.minOf { it.x }
+            val y = all.minOf { it.y }
+            return Region(x, y, all.maxOf { it.right } - x, all.maxOf { it.bottom } - y)
+        }
+}
 
 data class Item(
     val id: Long,
@@ -72,6 +88,8 @@ data class Item(
 ) {
     val detection: Detection? get() = (scan as? Scan.Found)?.detection
     val mark: OverlayMark? get() = (scan as? Scan.Found)?.mark
+    /** A known mark is still on this file, also when its faces are already blurred. */
+    val markLeft: Boolean get() = scan is Scan.Found && (cleaned == null || cleaned.facesOnly)
     val isJpeg: Boolean get() = mime == "image/jpeg"
 }
 
@@ -127,7 +145,7 @@ class PickedObject(private val areas: List<ObjectSelection>, private val index: 
 }
 
 /** What the editor is doing. The [photoOnly] ones are not offered for a video. */
-enum class EditMode(val photoOnly: Boolean = false) { AUTO, BRUSH, OBJECT(true), TEXT(true) }
+enum class EditMode(val photoOnly: Boolean = false) { AUTO, BRUSH, OBJECT(true), TEXT(true), FACES(true) }
 enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
 
 /** What a finger draws in brush mode. */
@@ -140,6 +158,9 @@ sealed interface TextSearch {
     /** [notReady]: the text models are not on the phone yet. */
     data class Failed(val notReady: Boolean) : TextSearch
 }
+
+/** A face in the editor. Only the ones that are [on] get blurred. */
+data class FaceSpot(val oval: Oval, val on: Boolean = true, val drawn: Boolean = false)
 
 /** One step in the editor's undo history. Index 0 is always the original. */
 class Version(val image: Bitmap, val cleaned: Cleaned?)
@@ -165,6 +186,12 @@ data class EditorState(
     /** Null until the Text tool has looked at this version. */
     val text: TextSearch? = null,
     val showMark: Boolean = true,
+    /** Faces in the current version, null until they are looked for. */
+    val faces: List<FaceSpot>? = null,
+    /** The face model is being downloaded, which happens once. */
+    val facesDownloading: Boolean = false,
+    /** The last look for faces failed, so an empty [faces] doesn't mean there are none. */
+    val facesFailed: Boolean = false,
     val working: Boolean = false,
     val progress: Float? = null,
     /** Videos: time of the frame on show, in microseconds from the start. */
@@ -176,6 +203,7 @@ data class EditorState(
 ) {
     val current: Version? get() = versions.getOrNull(index)
     val original: Version? get() = versions.firstOrNull()
+    val facesOn: Int get() = faces.orEmpty().count { it.on }
     /** Undo takes back drawn shapes first, then whole edits. */
     val canUndo: Boolean get() = (shapes.isNotEmpty() || index > 0) && !working
     val canRedo: Boolean get() = (undoneShapes.isNotEmpty() || index < versions.size - 1) && !working

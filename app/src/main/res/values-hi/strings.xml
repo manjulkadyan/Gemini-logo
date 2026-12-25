@@ -340,6 +340,34 @@
     <string name="leave_body">जो साफ़ की गई कॉपी सेव नहीं हुई हैं, वे इस सूची से हट जाएंगी। आपकी मूल फ़ाइलें गैलरी में रहेंगी।</string>
     <string name="leave">बाहर जाएं</string>
     <string name="leave_stay">यहीं रहें</string>
+    <!-- Face blur -->
+    <string name="mode_faces">चेहरे</string>
+    <string name="faces_looking">चेहरे ढूंढे जा रहे हैं</string>
+    <plurals name="faces_found">
+        <item quantity="one">%d चेहरा मिला</item>
+        <item quantity="other">%d चेहरे मिले</item>
+    </plurals>
+    <string name="faces_none">कोई चेहरा नहीं मिला</string>
+    <string name="faces_none_body">किसी चेहरे को धुंधला करने के लिए उस पर एक उंगली से घेरा बनाएं।</string>
+    <string name="faces_hint">लाल चेहरे धुंधले होंगे। किसी चेहरे को छोड़ने के लिए उस पर टैप करें, या छूटे हुए चेहरे पर घेरा बनाएं।</string>
+    <string name="faces_downloading">फ़ेस फ़ाइंडर डाउनलोड हो रहा है, सिर्फ़ एक बार</string>
+    <string name="faces_not_checked">चेहरे नहीं ढूंढे जा सके</string>
+    <string name="faces_failed">Unblend चेहरे नहीं ढूंढ सका। पहली बार इंटरनेट चाहिए। आप फिर भी उन पर घेरा बना सकते हैं।</string>
+    <string name="faces_select_all">सभी चुनें</string>
+    <string name="faces_select_none">कोई न चुनें</string>
+    <string name="blur_faces_none">चेहरे धुंधले करें</string>
+    <plurals name="blur_faces">
+        <item quantity="one">%d चेहरा धुंधला करें</item>
+        <item quantity="other">%d चेहरे धुंधले करें</item>
+    </plurals>
+    <string name="blur_failed">Unblend चेहरे धुंधले नहीं कर सका। फिर से कोशिश करें।</string>
+    <plurals name="faces_blurred">
+        <item quantity="one">%d चेहरा धुंधला किया</item>
+        <item quantity="other">%d चेहरे धुंधले किए</item>
+    </plurals>
+    <string name="faces_blurred_body">सेव की गई कॉपी में धुंधलापन हटाया नहीं जा सकता। गैलरी की मूल इमेज में चेहरे अब भी दिखते हैं।</string>
+    <string name="status_faces_blurred">चेहरे धुंधले किए</string>
+    <string name="results_faces">%d में सिर्फ़ चेहरे धुंधले</string>
 
     <!-- AI model downloads -->
     <string name="ai_fill_title">AI फ़िल डाउनलोड करें?</string>

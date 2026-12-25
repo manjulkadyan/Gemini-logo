@@ -8,8 +8,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -21,11 +23,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,9 +50,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.manjulkadyan.unblend.R
+import kotlin.math.max
 
 private val ControlShape = RoundedCornerShape(Radius.control)
 
@@ -204,7 +214,10 @@ fun StatusLine(
     }
 }
 
-/** Segmented control (such as Auto | By hand). */
+/**
+ * Segmented control (such as Auto | By hand). The segments are equally wide while the labels fit.
+ * Long labels take room from short ones, and when that is not enough the control scrolls sideways.
+ */
 @Composable
 fun Segmented(
     options: List<String>,
@@ -214,25 +227,47 @@ fun Segmented(
     enabled: List<Boolean> = options.map { true },
 ) {
     val c = Ub.colors
-    Row(
+    val shown = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { shown.bringIntoView() }
+    BoxWithConstraints(
         modifier
             .height(40.dp)
             .clip(ControlShape)
             .border(1.dp, c.lineStrong, ControlShape),
     ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            val bg by animateColorAsState(if (on) c.ink else Color.Transparent, tween(Motion.SHORT, easing = Motion.easing), label = "seg")
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .background(bg)
-                    .clickable(enabled = enabled[i], role = Role.Tab) { onSelect(i) }
-                    .dimmed(!enabled[i]),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = Ub.type.label, color = if (on) c.onInk else c.ink)
+        val room = constraints.maxWidth
+        Layout(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            content = {
+                options.forEachIndexed { i, label ->
+                    val on = i == selected
+                    val bg by animateColorAsState(if (on) c.ink else Color.Transparent, tween(Motion.SHORT, easing = Motion.easing), label = "seg")
+                    Box(
+                        Modifier
+                            .then(if (on) Modifier.bringIntoViewRequester(shown) else Modifier)
+                            .background(bg)
+                            .clickable(enabled = enabled[i], role = Role.Tab) { onSelect(i) }
+                            .dimmed(!enabled[i])
+                            .padding(horizontal = Space.xs),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = Ub.type.label, color = if (on) c.onInk else c.ink, maxLines = 1, softWrap = false)
+                    }
+                }
+            },
+        ) { segments, box ->
+            val height = box.maxHeight
+            val needed = segments.map { it.maxIntrinsicWidth(height) }
+            val spare = max(0, room - needed.sum())
+            val widths = segments.indices.map { i ->
+                // Whole pixels, with the rounding spread so the segments fill the room exactly.
+                if (needed.max() * segments.size <= room) room * (i + 1) / segments.size - room * i / segments.size
+                else needed[i] + spare * (i + 1) / segments.size - spare * i / segments.size
+            }
+            val placed = segments.mapIndexed { i, s -> s.measure(Constraints.fixed(widths[i], height)) }
+            layout(widths.sum(), height) {
+                var x = 0
+                placed.forEach { it.placeRelative(x, 0); x += it.width }
             }
         }
     }
