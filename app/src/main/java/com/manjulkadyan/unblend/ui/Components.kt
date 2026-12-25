@@ -3,6 +3,7 @@ package com.manjulkadyan.unblend.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -218,6 +219,8 @@ fun StatusLine(
  * Segmented control (such as Auto | By hand). The segments are equally wide while the labels fit.
  * Long labels take room from short ones, and when that is not enough the control scrolls sideways.
  */
+// Still experimental in the release build. The debug build gets a newer Compose from ui-tooling.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Segmented(
     options: List<String>,
