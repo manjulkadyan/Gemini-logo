@@ -19,14 +19,16 @@ An Android app that takes the visible AI mark off images and videos, on the phon
 - **Follow a moving mark.** Mark it on any one frame and turn on "The mark moves". Unblend finds it in the
   other frames, whether it jumps or glides, and fills it there. A strip shows where it was found.
 - **Play before saving.** A cleaned video plays in the editor, with sound, before it is saved.
+- **Text.** Finds the lines of text in a photo (Latin, Devanagari, Korean, Japanese and Chinese letters)
+  and removes the ones you leave selected, with the same fill as marking by hand.
 - **Hidden data.** Shows the location, camera, date and author stored inside a photo, and saves a copy
   without them. Android blanks the location in picked photos, so the app says when one was hidden and,
   on phones whose picker supports it, lets people choose the photo again with its location.
 - **Batch and share sheet.** Pick up to 20 images or videos, or share them to Unblend from any app.
   Review each, then save copies to `Pictures/Unblend`. Originals are never changed.
 - **Private.** Images and videos are cleaned on the phone and never uploaded. No account, Photo
-  Picker only (no storage permission). The app uses the network only for ads, Pro purchases, AI model downloads,
-  usage analytics and crash reports.
+  Picker only (no storage permission). The app uses the network only for ads, Pro purchases, AI model
+  downloads, usage analytics and crash reports.
 - **Free and Pro.** Free users get a daily number of saves, can watch a rewarded ad for one more
   save, and see ads. Unblend Pro (RevenueCat) removes the daily limit and all ads.
 
@@ -94,6 +96,14 @@ The first tap offers a one-time download of 103 MB, on top of the AI fill's. SAM
 photo once, then gives three possible areas for each tap. `AreaPicker` puts the one closest to a second
 model's answer first (Google's MagicTouch), because SAM often prefers a part to the whole. The chosen area
 gets a slightly wider edge and goes to `fillMask`.
+
+### How text removal works
+
+`TextFinder` runs Google's ML Kit text recognition on the phone, once per script, and `TextBoxes` joins
+the lines they report. The models belong to Google Play services, which fetches them when the app is
+installed from Play, so they are not in the APK. If they are missing the Text tool asks for them, and a
+phone without Google Play services cannot use the tool. `TextMask` follows the shape of the letters
+where they have a clear colour of their own and covers the whole line where they do not.
 
 ## Build
 
@@ -181,6 +191,8 @@ logcat with the tag `UnblendTelemetry`.
 | `preview_played` | none | A cleaned video was played in the editor |
 | `mark_followed` | `found`, `places` | Looking for a moving mark ended. `found` is the percent of frames, 0 when it failed |
 | `model_download` | `model`, `result` | An AI model download ended. `result` is `done`, `failed` or `no_space` |
+| `text_searched` | `count` | The Text tool looked at a photo. `count` is lines found |
+| `text_removed` | `count`, `found` | Text was removed. `count` is lines selected |
 | `area_filled` | `tool`, `engine` | A fill ended. `engine` is `gpu`, `cpu` or `spread` (nearby colours) |
 | `compare_opened`, `show_changes_opened`, `undo` | none | Editor actions |
 | `free_limit_shown` | `count` | The free-saves sheet opened |

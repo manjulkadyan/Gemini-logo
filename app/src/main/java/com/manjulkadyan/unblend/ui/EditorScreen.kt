@@ -83,12 +83,14 @@ import com.manjulkadyan.unblend.MainViewModel
 import com.manjulkadyan.unblend.MarkTool
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.Scan
+import com.manjulkadyan.unblend.TextSearch
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkPoint
 import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.MovingArea
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.TextBox
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -131,7 +133,8 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
                 when {
                     compare -> ComparePanel(vm, item, e)
                     e.mode == EditMode.BRUSH -> BrushPanel(vm, item, e)
-                    e.mode == EditMode.OBJECT -> ObjectPanel(vm, e)
+                    e.mode == EditMode.OBJECT -> ObjectPanel(vm, item, e)
+                    e.mode == EditMode.TEXT -> TextPanel(vm, item, e)
                     else -> AutoPanel(vm, item, e)
                 }
             }
@@ -154,6 +157,7 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
     val picking = e.mode == EditMode.OBJECT
     val filmArgb = c.markFilm.toArgb()
     val picked = remember(e.objects, filmArgb) { e.objects.map { it.area to maskOverlay(it.area.mask, it.area.region.width, it.area.region.height, filmArgb) } }
+    val text = if (e.mode == EditMode.TEXT) e.text as? TextSearch.Found else null
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas)) {
         val pad = with(density) { Space.l.toPx() }
@@ -198,13 +202,24 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                 .pointerInput(picking, scale, left, top) {
                     if (!picking) return@pointerInput
                     detectTapGestures { p -> toImage(p).let { vm.tapObject(it.x, it.y) } }
+                }
+                .pointerInput(text?.boxes, scale, left, top) {
+                    val boxes = text?.boxes ?: return@pointerInput
+                    detectTapGestures { p ->
+                        val q = toImage(p)
+                        // Small lines are hard to hit, so a near miss counts too. An exact hit wins.
+                        val near = 16.dp.toPx() / scale
+                        val hit = boxes.indexOfFirst { it.contains(q.x, q.y) }.takeIf { it >= 0 }
+                            ?: boxes.indexOfFirst { it.contains(q.x, q.y, near) }
+                        if (hit >= 0) vm.toggleText(hit)
+                    }
                 },
         ) {
             drawImage(
                 image, dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
                 dstSize = IntSize(dstW.roundToInt(), dstH.roundToInt()), filterQuality = FilterQuality.Medium,
             )
-            if (!brushing && !picking && d != null && overlay != null && e.showMark && e.current?.cleaned == null) {
+            if (e.mode == EditMode.AUTO && d != null && overlay != null && e.showMark && e.current?.cleaned == null) {
                 val x = left + d.x * scale
                 val y = top + d.y * scale
                 val sw = d.width * scale
@@ -228,6 +243,15 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                     )
                 }
                 e.tap?.let { drawCircle(c.mark, 14.dp.toPx(), Offset(left + it.first * scale, top + it.second * scale), style = Stroke(2.dp.toPx())) }
+            }
+            text?.boxes?.forEachIndexed { i, box ->
+                val outline = outline(box) { x, y -> Offset(left + x * scale, top + y * scale) }
+                val on = i in text.selected
+                if (on) drawPath(outline, c.markFilm)
+                drawPath(
+                    outline, if (on) c.mark else c.onCanvas,
+                    style = Stroke(1.5.dp.toPx(), pathEffect = if (on) null else PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
+                )
             }
         }
         if (brushing) {
@@ -253,13 +277,13 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
             }
         }
         val chip: Pair<String, Int>? = when {
-            brushing || picking -> null
+            e.mode != EditMode.AUTO -> null
             d != null -> stringResource(R.string.mark_found_at, placeLabel(placeOf(d.region, bmp.width, bmp.height))) to R.drawable.ic_find
             else -> stringResource(R.string.no_mark_found) to R.drawable.ic_not_found
         }
         if (chip != null) {
             CanvasChip(chip.first, Modifier.align(Alignment.TopStart).padding(Space.m), icon = chip.second)
-        } else if (!picking && e.shapes.isNotEmpty()) {
+        } else if (brushing && e.shapes.isNotEmpty()) {
             CanvasChip(
                 stringResource(R.string.marked_pixels, count(e.markedPixels)),
                 Modifier.align(Alignment.TopStart).padding(Space.m), icon = R.drawable.ic_brush,
@@ -272,6 +296,14 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
             )
         }
     }
+}
+
+private fun outline(box: TextBox, toScreen: (Float, Float) -> Offset) = Path().apply {
+    for (i in 0..3) {
+        val p = toScreen(box.x(i), box.y(i))
+        if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+    }
+    close()
 }
 
 private fun DrawScope.drawStroke(points: List<Offset>, width: Float, color: Color, blend: BlendMode) {
@@ -483,9 +515,8 @@ private fun maskOverlay(mask: BooleanArray, width: Int, height: Int, filmArgb: I
 // Panels ---------------------------------------------------------------------
 
 @Composable
-private fun ModeSwitch(vm: MainViewModel, e: EditorState) {
-    // Objects can only be tapped in a photo.
-    val modes = if (vm.item(e.id)?.kind == Kind.VIDEO) EditMode.entries - EditMode.OBJECT else EditMode.entries
+private fun ModeSwitch(vm: MainViewModel, item: Item, e: EditorState) {
+    val modes = EditMode.entries.filter { item.kind == Kind.IMAGE || !it.photoOnly }
     Segmented(
         options = modes.map {
             stringResource(
@@ -493,6 +524,7 @@ private fun ModeSwitch(vm: MainViewModel, e: EditorState) {
                     EditMode.AUTO -> R.string.mode_auto
                     EditMode.BRUSH -> R.string.mode_by_hand
                     EditMode.OBJECT -> R.string.mode_object
+                    EditMode.TEXT -> R.string.mode_text
                 },
             )
         },
@@ -526,7 +558,7 @@ private fun WorkingLine(video: Boolean, e: EditorState) {
 @Composable
 private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
-    ModeSwitch(vm, e)
+    ModeSwitch(vm, item, e)
     val m = item.mark
     val d = item.detection
     if (m != null) {
@@ -578,7 +610,7 @@ private fun AutoPanel(vm: MainViewModel, item: Item, e: EditorState) {
 @Composable
 private fun BrushPanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
-    ModeSwitch(vm, e)
+    ModeSwitch(vm, item, e)
     Segmented(
         options = listOf(stringResource(R.string.tool_box), stringResource(R.string.tool_brush), stringResource(R.string.tool_eraser)),
         selected = e.tool.ordinal,
@@ -689,8 +721,8 @@ private fun FollowedStrip(m: MovingArea, durationMs: Long) {
 }
 
 @Composable
-private fun ObjectPanel(vm: MainViewModel, e: EditorState) {
-    ModeSwitch(vm, e)
+private fun ObjectPanel(vm: MainViewModel, item: Item, e: EditorState) {
+    ModeSwitch(vm, item, e)
     val ready = e.objects.isNotEmpty() && e.tap == null && !e.working
     Text(
         stringResource(
@@ -724,11 +756,62 @@ private fun ObjectPanel(vm: MainViewModel, e: EditorState) {
 }
 
 @Composable
+private fun TextPanel(vm: MainViewModel, item: Item, e: EditorState) {
+    val c = Ub.colors
+    ModeSwitch(vm, item, e)
+    when (val t = e.text) {
+        null, is TextSearch.Running -> {
+            val downloading = (t as? TextSearch.Running)?.downloading == true
+            Text(
+                stringResource(if (downloading) R.string.text_downloading else R.string.text_searching),
+                style = Ub.type.bodySm, color = c.inkMuted,
+            )
+        }
+        is TextSearch.Failed -> {
+            Text(
+                stringResource(if (t.notReady) R.string.text_not_ready else R.string.text_failed),
+                style = Ub.type.bodySm, color = c.inkMuted,
+            )
+            Spacer(Modifier.height(Space.m))
+            PrimaryButton(stringResource(R.string.retry), vm::findText, Modifier.fillMaxWidth())
+        }
+        is TextSearch.Found -> if (t.boxes.isEmpty()) {
+            Text(stringResource(R.string.text_none), style = Ub.type.bodyStrong, color = c.ink)
+            Spacer(Modifier.height(Space.xs))
+            Text(stringResource(R.string.text_none_body), style = Ub.type.bodySm, color = c.inkMuted)
+        } else {
+            val all = t.selected.size == t.boxes.size
+            Text(
+                pluralStringResource(R.plurals.text_selected, t.boxes.size, t.selected.size, t.boxes.size),
+                style = Ub.type.bodyStrong, color = c.ink,
+            )
+            Spacer(Modifier.height(Space.xs))
+            Text(stringResource(R.string.text_hint), style = Ub.type.bodySm, color = c.inkMuted)
+            if (e.working) {
+                Spacer(Modifier.height(Space.s))
+                ThinProgress(e.progress ?: 0f)
+            }
+            Spacer(Modifier.height(Space.m))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                SecondaryButton(
+                    stringResource(if (all) R.string.text_select_none else R.string.text_select_all),
+                    { vm.selectAllText(!all) }, Modifier.weight(1f), enabled = !e.working,
+                )
+                PrimaryButton(
+                    stringResource(if (e.working) R.string.working else R.string.text_remove), vm::removeText,
+                    Modifier.weight(1.4f), enabled = t.selected.isNotEmpty() && !e.working,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
     val c = Ub.colors
     val cleaned = e.current?.cleaned ?: return
     // Keeps marking by hand in reach after a removal, to touch up what it left behind.
-    ModeSwitch(vm, e)
+    ModeSwitch(vm, item, e)
     val (icon, title) = when (cleaned.method) {
         Removal.Method.EXACT -> R.drawable.ic_check to stringResource(R.string.removed_exactly)
         Removal.Method.PARTLY_ESTIMATED -> R.drawable.ic_estimate to stringResource(R.string.removed_partly)

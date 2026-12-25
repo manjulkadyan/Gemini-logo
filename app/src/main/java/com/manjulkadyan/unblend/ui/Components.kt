@@ -204,7 +204,7 @@ fun StatusLine(
     }
 }
 
-/** Segmented control (Auto | Brush | Object). */
+/** Segmented control (such as Auto | By hand). */
 @Composable
 fun Segmented(
     options: List<String>,

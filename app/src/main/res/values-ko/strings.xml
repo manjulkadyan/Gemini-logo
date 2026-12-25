@@ -69,6 +69,7 @@
     <string name="place_bottom_right">오른쪽 아래</string>
     <string name="mode_auto">자동</string>
     <string name="mode_object">개체</string>
+    <string name="mode_text">텍스트</string>
     <string name="mark_found_at">AI 마크 발견, %1$s</string>
     <string name="no_mark_found">알려진 AI 마크 없음</string>
     <string name="match_original">원래 위치에서 %1$d × %1$d px 크기의 Gemini 템플릿과 일치합니다. 블렌딩을 되돌려 이 픽셀을 정확히 복원할 수 있습니다.</string>
@@ -130,6 +131,19 @@
     <plurals name="erase_objects">
         <item quantity="other">개체 지우기</item>
     </plurals>
+    <string name="text_searching">텍스트를 찾는 중</string>
+    <string name="text_downloading">Google Play에서 텍스트 찾기 도구를 받는 중입니다. 한 번만 받으면 됩니다.</string>
+    <string name="text_not_ready">텍스트 찾기 도구가 아직 이 휴대전화에 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.</string>
+    <string name="text_failed">이 이미지에서 텍스트를 찾지 못했습니다. 다시 시도하세요.</string>
+    <string name="text_none">텍스트 없음</string>
+    <string name="text_none_body">텍스트가 보이면 브러시로 그 위를 칠하세요.</string>
+    <plurals name="text_selected">
+        <item quantity="other">텍스트 %2$d줄 중 %1$d줄 선택됨</item>
+    </plurals>
+    <string name="text_hint">이미지에서 줄을 탭해 남기거나 지울 수 있습니다.</string>
+    <string name="text_select_none">모두 해제</string>
+    <string name="text_select_all">모두 선택</string>
+    <string name="text_remove">텍스트 지우기</string>
     <string name="working">처리 중</string>
     <string name="removing_video">지우는 중, %d%%</string>
     <string name="before">전</string>

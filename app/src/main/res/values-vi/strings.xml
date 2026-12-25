@@ -69,6 +69,7 @@
     <string name="place_bottom_right">dưới cùng bên phải</string>
     <string name="mode_auto">Tự động</string>
     <string name="mode_object">Vật thể</string>
+    <string name="mode_text">Chữ</string>
     <string name="mark_found_at">Đã tìm thấy dấu AI, %1$s</string>
     <string name="no_mark_found">Không tìm thấy dấu AI đã biết</string>
     <string name="match_original">Khớp với mẫu Gemini ở kích thước %1$d × %1$d px, tại vị trí gốc. Unblend có thể đảo ngược phép hòa trộn và khôi phục chính xác các điểm ảnh này.</string>
@@ -130,6 +131,19 @@
     <plurals name="erase_objects">
         <item quantity="other">Xóa vật thể</item>
     </plurals>
+    <string name="text_searching">Đang tìm chữ</string>
+    <string name="text_downloading">Đang tải công cụ tìm chữ từ Google Play. Chỉ cần tải một lần.</string>
+    <string name="text_not_ready">Điện thoại này chưa có công cụ tìm chữ. Hãy kết nối internet rồi thử lại.</string>
+    <string name="text_failed">Unblend không tìm được chữ trong ảnh này. Hãy thử lại.</string>
+    <string name="text_none">Không tìm thấy chữ</string>
+    <string name="text_none_body">Nếu bạn thấy chữ, hãy dùng cọ tô lên.</string>
+    <plurals name="text_selected">
+        <item quantity="other">Đã chọn %1$d trên %2$d dòng chữ</item>
+    </plurals>
+    <string name="text_hint">Chạm vào một dòng trong ảnh để giữ lại hoặc xóa.</string>
+    <string name="text_select_none">Bỏ chọn tất cả</string>
+    <string name="text_select_all">Chọn tất cả</string>
+    <string name="text_remove">Xóa chữ</string>
     <string name="working">Đang xử lý</string>
     <string name="removing_video">Đang xóa, %d%%</string>
     <string name="before">Trước</string>

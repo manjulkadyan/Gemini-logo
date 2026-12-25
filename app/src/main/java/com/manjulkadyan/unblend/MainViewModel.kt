@@ -26,6 +26,7 @@ import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.StaticMarkLearner
+import com.manjulkadyan.unblend.core.TextMask
 import com.manjulkadyan.unblend.core.VideoFix
 import com.manjulkadyan.unblend.core.WatermarkEraser
 import com.manjulkadyan.unblend.monetize.Ads
@@ -357,6 +358,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun closeEditor() {
         editorJob?.cancel()
         tapJob?.cancel()
+        textJob?.cancel()
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
         // Frees the model's memory once a tap that is still running has ended.
@@ -367,11 +369,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMode(mode: EditMode) {
         val e = editor ?: return
-        // Objects can only be tapped in a photo.
-        if (mode == EditMode.OBJECT && item(e.id)?.kind == Kind.VIDEO) return
+        if (mode.photoOnly && item(e.id)?.kind == Kind.VIDEO) return
         val cleaned = e.current?.cleaned != null
         tapJob?.cancel()
         editor = e.copy(tap = null, mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
+        if (mode == EditMode.TEXT && e.text !is TextSearch.Found) findText()
     }
 
     fun toggleMarkOverlay() {
@@ -442,9 +444,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
             mode = if (v.cleaned != null) EditMode.AUTO else e.mode,
             shapes = emptyList(), undoneShapes = emptyList(), markedPixels = 0,
-            objects = emptyList(), tap = null,
+            objects = emptyList(), tap = null, text = null,
         )
         setCleaned(e.id, v.cleaned)
+        if (editor?.mode == EditMode.TEXT) findText()
     }
 
     /** A different version is not the one that was saved, so the "Saved" note goes away. */
@@ -523,7 +526,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             versions = list, index = list.size - 1, view = EditView.COMPARE, mode = EditMode.AUTO,
             working = false, progress = null,
             shapes = emptyList(), undoneShapes = emptyList(), markedPixels = 0,
-            objects = emptyList(), tap = null,
+            objects = emptyList(), tap = null, text = null,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -820,6 +823,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             objectModels.close()
             BooleanArray(w * h).also { mask -> e.objects.forEach { it.area.paintInto(mask, w) } }
         }
+    }
+
+    // Text
+
+    private var textJob: Job? = null
+
+    /** Looks for text in the version on screen. Every line found starts out selected. */
+    fun findText() {
+        val e = editor ?: return
+        val base = e.current ?: return
+        textJob?.cancel()
+        editor = e.copy(text = TextSearch.Running())
+        textJob = viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.Default) {
+                    TextFinder.find(context, base.image) {
+                        viewModelScope.launch { showText(base, TextSearch.Running(downloading = true)) }
+                    }
+                }
+            }
+            val err = result.exceptionOrNull()
+            if (err is CancellationException) throw err
+            if (err != null && err !is TextFinder.NotReadyException) Telemetry.recordError(err)
+            result.onSuccess { Telemetry.event(Ev.TEXT_SEARCHED, "count" to it.size) }
+            showText(
+                base,
+                result.getOrNull()?.let { TextSearch.Found(it, it.indices.toSet()) }
+                    ?: TextSearch.Failed(notReady = err is TextFinder.NotReadyException),
+            )
+        }
+    }
+
+    /** Drops an answer about a version that is no longer on screen. */
+    private fun showText(base: Version, text: TextSearch) {
+        val cur = editor ?: return
+        if (cur.current === base && cur.text is TextSearch.Running) editor = cur.copy(text = text)
+    }
+
+    fun toggleText(index: Int) {
+        val e = editor ?: return
+        val t = e.text as? TextSearch.Found ?: return
+        if (e.working || index !in t.boxes.indices) return
+        editor = e.copy(text = t.copy(selected = if (index in t.selected) t.selected - index else t.selected + index))
+    }
+
+    fun selectAllText(all: Boolean) {
+        val e = editor ?: return
+        val t = e.text as? TextSearch.Found ?: return
+        editor = e.copy(text = t.copy(selected = if (all) t.boxes.indices.toSet() else emptySet()))
+    }
+
+    fun removeText() {
+        val e = editor ?: return
+        val base = e.current ?: return
+        val t = e.text as? TextSearch.Found ?: return
+        if (t.selected.isEmpty()) return
+        Telemetry.event(Ev.TEXT_REMOVED, "count" to t.selected.size, "found" to t.boxes.size)
+        fillMask("text") { _, _ -> TextMask.of(ImageIo.toRgb(base.image), t.selected.map { t.boxes[it] }) }
     }
 
     /** Combines an earlier removal with a brush fill so counts and the changes view stay honest. */

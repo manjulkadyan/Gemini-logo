@@ -9,6 +9,7 @@ import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.PhotoData
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.TextBox
 import com.manjulkadyan.unblend.core.VideoFix
 import java.io.File
 
@@ -125,11 +126,20 @@ class PickedObject(private val areas: List<ObjectSelection>, private val index: 
     fun contains(x: Int, y: Int): Boolean = area.contains(x, y)
 }
 
-enum class EditMode { AUTO, BRUSH, OBJECT }
+/** What the editor is doing. The [photoOnly] ones are not offered for a video. */
+enum class EditMode(val photoOnly: Boolean = false) { AUTO, BRUSH, OBJECT(true), TEXT(true) }
 enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
 
 /** What a finger draws in brush mode. */
 enum class MarkTool { BOX, BRUSH, ERASER }
+
+/** The lines of text found in the version on screen, and which of them to remove. */
+sealed interface TextSearch {
+    data class Running(val downloading: Boolean = false) : TextSearch
+    data class Found(val boxes: List<TextBox>, val selected: Set<Int>) : TextSearch
+    /** [notReady]: the text models are not on the phone yet. */
+    data class Failed(val notReady: Boolean) : TextSearch
+}
 
 /** One step in the editor's undo history. Index 0 is always the original. */
 class Version(val image: Bitmap, val cleaned: Cleaned?)
@@ -152,6 +162,8 @@ data class EditorState(
     val objects: List<PickedObject> = emptyList(),
     /** Where the tap being looked at landed, in image pixels. */
     val tap: Pair<Float, Float>? = null,
+    /** Null until the Text tool has looked at this version. */
+    val text: TextSearch? = null,
     val showMark: Boolean = true,
     val working: Boolean = false,
     val progress: Float? = null,
