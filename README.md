@@ -14,6 +14,8 @@ An Android app that takes the visible AI mark off images and videos, on the phon
 - **Mark by hand.** Draw a box or brush over anything the auto pass missed, on images and videos, with an
   eraser and undo. On an image, an AI model on the phone redraws what was behind it, or nearby colours fill it
   when the model cannot run. On a video, the area is filled from its surroundings in every frame.
+- **Tap to erase.** Tap an object in a photo to select it, tap more to add them, and erase them together.
+  "Change area" switches between a part and the whole object. The models run on the phone.
 - **Follow a moving mark.** Mark it on any one frame and turn on "The mark moves". Unblend finds it in the
   other frames, whether it jumps or glides, and fills it there. A strip shows where it was found.
 - **Play before saving.** A cleaned video plays in the editor, with sound, before it is saved.
@@ -85,6 +87,13 @@ Without the download, or on a phone that cannot run it, the area is filled from 
 
 A tool that selects something to erase calls `MainViewModel.fillMask` with its mask. A tool with a model of
 its own adds it to `AiModel` and calls `MainViewModel.withModel`.
+
+### How tap to erase works
+
+The first tap offers a one-time download of 103 MB, on top of the AI fill's. SAM 2.1 (Hiera-Tiny) reads the
+photo once, then gives three possible areas for each tap. `AreaPicker` puts the one closest to a second
+model's answer first (Google's MagicTouch), because SAM often prefers a part to the whole. The chosen area
+gets a slightly wider edge and goes to `fillMask`.
 
 ## Build
 
@@ -167,6 +176,8 @@ logcat with the tag `UnblendTelemetry`.
 | `batch_completed` | counts | A batch removal ended |
 | `save_failed`, `share_failed`, `copy_failed`, `paste_failed` | `reason` | The action failed |
 | `brush_used` | `strokes`, `kind` | The area marked by hand was filled |
+| `object_tapped` | `found` | A tap looked for an object in a photo |
+| `objects_erased` | `count` | The tapped objects were filled |
 | `preview_played` | none | A cleaned video was played in the editor |
 | `mark_followed` | `found`, `places` | Looking for a moving mark ended. `found` is the percent of frames, 0 when it failed |
 | `model_download` | `model`, `result` | An AI model download ended. `result` is `done`, `failed` or `no_space` |

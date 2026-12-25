@@ -106,6 +106,12 @@ fun SettingsScreen(vm: MainViewModel) {
                         { vm.withModel(AiModel.FILL) {} },
                     )
                 }
+                if (vm.models.files(AiModel.OBJECTS) == null) {
+                    SettingRow(
+                        stringResource(R.string.object_selection), stringResource(R.string.model_not_downloaded, bytesLabel(AiModel.OBJECTS.bytes)),
+                        { vm.withModel(AiModel.OBJECTS) {} },
+                    )
+                }
                 if (vm.modelBytes > 0) {
                     SettingRow(stringResource(R.string.model_delete), stringResource(R.string.model_delete_detail, bytesLabel(vm.modelBytes)), vm::deleteModels)
                 }

@@ -42,6 +42,36 @@ enum class AiModel(
                 "0c53e57d59e983ac496e2e88dcecb6eaec089ef9399906c0e5e4a7f7d38f0c77",
             ),
         ),
+    ),
+
+    /**
+     * Finds the object under a tap: SAM 2.1 (Apache 2.0) in two files, and MagicTouch (Apache 2.0),
+     * which helps to choose between a part and the whole. [ObjectModels] relies on the order.
+     */
+    OBJECTS(
+        R.string.objects_title, R.string.objects_body,
+        listOf(
+            ModelFile(
+                "sam2_tiny_image_encoder_v2_fp16.tflite",
+                "https://huggingface.co/litert-community/SAM2.1-Hiera-Tiny-Image-Encoder/resolve/" +
+                    "de214b9bd26083ca281edfaeb243736fc877193f/sam2_tiny_image_encoder_v2_fp16.tflite",
+                80_278_528,
+                "9f87693052c7c9bee2271f86d947420d7409ef0c2bec36c1885335afab90f6be",
+            ),
+            ModelFile(
+                "sam2_tiny_mask_decoder_v2_fp16.tflite",
+                "https://huggingface.co/litert-community/SAM2.1-Hiera-Tiny-Mask-Decoder/resolve/" +
+                    "49f03423f0c4c88659005ad023f165d69062514d/sam2_tiny_mask_decoder_v2_fp16.tflite",
+                16_968_160,
+                "80d668b19156c548f31a8c8eb3cc1da2127de36e24e96ef923467a1e54c99e76",
+            ),
+            ModelFile(
+                "magic_touch_v1.tflite",
+                "https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite",
+                6_227_884,
+                "e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25",
+            ),
+        ),
     );
 
     val bytes: Long get() = files.sumOf { it.bytes }

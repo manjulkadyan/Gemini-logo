@@ -56,6 +56,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val learner = StaticMarkLearner()
     val models = ModelStore(app)
     private val aiFill = AiFill(app, models)
+    private val objectModels = ObjectModels(app, models)
     private val prefs = Prefs(app)
 
     /** One heavy decode at a time keeps memory predictable on 4096 px images. */
@@ -355,16 +356,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun closeEditor() {
         editorJob?.cancel()
+        tapJob?.cancel()
         // Bitmaps are left to the garbage collector: a frame may still be drawing them.
         editor = null
+        // Frees the model's memory once a tap that is still running has ended.
+        viewModelScope.launch(Dispatchers.Default) { heavy.withPermit { objectModels.close() } }
         // Waits for a running fill to stop, so not on the main thread.
         viewModelScope.launch(Dispatchers.Default) { aiFill.close() }
     }
 
     fun setMode(mode: EditMode) {
         val e = editor ?: return
+        // Objects can only be tapped in a photo.
+        if (mode == EditMode.OBJECT && item(e.id)?.kind == Kind.VIDEO) return
         val cleaned = e.current?.cleaned != null
-        editor = e.copy(mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
+        tapJob?.cancel()
+        editor = e.copy(tap = null, mode = mode, view = if (mode == EditMode.AUTO && cleaned) EditView.COMPARE else EditView.EDIT)
     }
 
     fun toggleMarkOverlay() {
@@ -435,6 +442,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             index = index, view = if (v.cleaned != null) EditView.COMPARE else EditView.EDIT,
             mode = if (v.cleaned != null) EditMode.AUTO else e.mode,
             shapes = emptyList(), undoneShapes = emptyList(), markedPixels = 0,
+            objects = emptyList(), tap = null,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -515,6 +523,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             versions = list, index = list.size - 1, view = EditView.COMPARE, mode = EditMode.AUTO,
             working = false, progress = null,
             shapes = emptyList(), undoneShapes = emptyList(), markedPixels = 0,
+            objects = emptyList(), tap = null,
         )
         setCleaned(e.id, v.cleaned)
     }
@@ -739,9 +748,77 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 aiFill.close()
+                objectModels.close()
                 models.deleteAll()
             }
             modelBytes = models.usedBytes()
+        }
+    }
+
+    // Objects
+
+    private var tapJob: Job? = null
+
+    /** Adds the object under the tap to the selection. A tap on a selected object takes it out again. */
+    fun tapObject(x: Float, y: Float) {
+        val e = editor ?: return
+        val img = e.current?.image ?: return
+        if (e.working || e.tap != null || x < 0 || y < 0 || x >= img.width || y >= img.height) return
+        val hit = e.objects.lastOrNull { it.contains(x.toInt(), y.toInt()) }
+        if (hit != null) {
+            editor = e.copy(objects = e.objects - hit)
+            return
+        }
+        withModel(AiModel.OBJECTS) { findObject(x, y) }
+    }
+
+    private fun findObject(x: Float, y: Float) {
+        val e = editor ?: return
+        val img = e.current?.image ?: return
+        if (e.working || e.tap != null || e.mode != EditMode.OBJECT || x >= img.width || y >= img.height) return
+        editor = e.copy(tap = x to y)
+        tapJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                heavy.withPermit {
+                    runCatching {
+                        // The bitmap stands for the picture, so further taps on it are quick.
+                        objectModels.pick(img, ImageIo.toRgb(img), x, y).map { it.widened(img.width, img.height) }
+                    }
+                }
+            }
+            // The person may have moved on to another version, mode or file meanwhile.
+            val cur = editor?.takeIf { it.id == e.id && it.current?.image === img && it.tap != null } ?: return@launch
+            result.exceptionOrNull()?.let { Telemetry.recordError(it) }
+            val found = result.getOrNull()?.takeIf { it.isNotEmpty() }?.let { PickedObject(it) }
+            Telemetry.event(Ev.OBJECT_TAPPED, "found" to (found != null))
+            editor = cur.copy(tap = null, objects = if (found != null) cur.objects + found else cur.objects)
+            if (found == null) {
+                snack = Snack.Message(if (result.isFailure) R.string.object_failed else R.string.object_not_found)
+            }
+        }
+    }
+
+    /** Switches the object tapped last to its next possible area, such as the person instead of the shirt. */
+    fun nextArea() {
+        val e = editor ?: return
+        val last = e.objects.lastOrNull() ?: return
+        if (e.working || e.tap != null) return
+        editor = e.copy(objects = e.objects.dropLast(1) + last.next())
+    }
+
+    fun clearObjects() {
+        tapJob?.cancel()
+        editor = editor?.copy(objects = emptyList(), tap = null)
+    }
+
+    fun eraseObjects() {
+        val e = editor ?: return
+        if (e.objects.isEmpty() || e.tap != null) return
+        Telemetry.event(Ev.OBJECTS_ERASED, "count" to e.objects.size)
+        fillMask("object") { w, h ->
+            // The next tap is on a changed picture and starts over, so make room for the fill's model.
+            objectModels.close()
+            BooleanArray(w * h).also { mask -> e.objects.forEach { it.area.paintInto(mask, w) } }
         }
     }
 

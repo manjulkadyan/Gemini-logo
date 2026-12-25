@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkShape
+import com.manjulkadyan.unblend.core.ObjectSelection
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.PhotoData
 import com.manjulkadyan.unblend.core.Region
@@ -115,7 +116,16 @@ data class ModelRequest(
     enum class State { ASK, DOWNLOADING, FAILED, NO_SPACE }
 }
 
-enum class EditMode { AUTO, BRUSH }
+/** An object picked by tapping. A tap can mean a part or the whole, so it has one or more [areas]. */
+class PickedObject(private val areas: List<ObjectSelection>, private val index: Int = 0) {
+    val area: ObjectSelection get() = areas[index]
+    val hasOthers: Boolean get() = areas.size > 1
+
+    fun next() = PickedObject(areas, (index + 1) % areas.size)
+    fun contains(x: Int, y: Int): Boolean = area.contains(x, y)
+}
+
+enum class EditMode { AUTO, BRUSH, OBJECT }
 enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
 
 /** What a finger draws in brush mode. */
@@ -138,6 +148,10 @@ data class EditorState(
     val undoneShapes: List<MarkShape> = emptyList(),
     val brushPx: Float = 32f,
     val markedPixels: Int = 0,
+    /** Objects picked by tapping, in the order they were tapped. */
+    val objects: List<PickedObject> = emptyList(),
+    /** Where the tap being looked at landed, in image pixels. */
+    val tap: Pair<Float, Float>? = null,
     val showMark: Boolean = true,
     val working: Boolean = false,
     val progress: Float? = null,
