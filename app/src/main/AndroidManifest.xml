@@ -31,6 +31,11 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}" />
 
+        <!-- Google Play services fetches the text models when the app is installed. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr,ocr_devanagari,ocr_korean,ocr_japanese,ocr_chinese" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
