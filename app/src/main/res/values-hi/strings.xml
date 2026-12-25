@@ -274,9 +274,9 @@
     <string name="restore_none">इस Google खाते पर कोई Pro खरीदारी नहीं मिली।</string>
     <string name="restore_failed">Google Play से कनेक्ट नहीं हो सका। कनेक्शन जांचें और फिर कोशिश करें।</string>
     <string name="ad_not_loaded">अभी कोई विज्ञापन तैयार नहीं है। थोड़ी देर में फिर कोशिश करें।</string>
-    <string name="ads">विज्ञापन</string>
+    <string name="privacy">निजता</string>
     <string name="privacy_options">निजता के विकल्प</string>
-    <string name="privacy_options_detail">विज्ञापन आपके डेटा का इस्तेमाल कैसे करें, यह बदलें</string>
+    <string name="privacy_options_detail">विज्ञापन और एनालिटिक्स आपके डेटा का इस्तेमाल कैसे करें, यह बदलें</string>
     <string name="debug_pro_on">टेस्ट बिल्ड: Pro चालू किया।</string>
     <string name="saving">सेव करना</string>
     <string name="save_to">कहां सेव करें</string>

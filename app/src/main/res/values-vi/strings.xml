@@ -262,9 +262,9 @@
     <string name="restore_none">Không tìm thấy giao dịch mua Pro cho tài khoản Google này.</string>
     <string name="restore_failed">Không kết nối được với Google Play. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="ad_not_loaded">Chưa có quảng cáo nào sẵn sàng. Hãy thử lại sau giây lát.</string>
-    <string name="ads">Quảng cáo</string>
+    <string name="privacy">Quyền riêng tư</string>
     <string name="privacy_options">Tùy chọn quyền riêng tư</string>
-    <string name="privacy_options_detail">Thay đổi cách quảng cáo dùng dữ liệu của bạn</string>
+    <string name="privacy_options_detail">Thay đổi cách quảng cáo và phân tích dùng dữ liệu của bạn</string>
     <string name="debug_pro_on">Bản thử nghiệm: đã bật Pro.</string>
     <string name="saving">Lưu</string>
     <string name="save_to">Lưu vào</string>

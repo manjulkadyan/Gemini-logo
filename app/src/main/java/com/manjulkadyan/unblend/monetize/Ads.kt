@@ -105,14 +105,21 @@ object Ads {
 
     /**
      * Asks for consent where the law requires it (EEA, UK, Switzerland), then starts the SDK.
-     * Call from the activity on every launch: Google caches the answer.
+     * Call from the activity on every launch: Google caches the answer. Pro users see no form and
+     * no ads, but the check still runs so they can change their analytics choice in Settings.
      */
     fun gatherConsent(activity: Activity) {
-        if (noAds || gathering) return
+        if (gathering) return
         gathering = true
         val info = UserMessagingPlatform.getConsentInformation(activity)
         val params = ConsentRequestParameters.Builder().build()
         info.requestConsentInfoUpdate(activity, params, {
+            // Read here, not before the request: Pro can start or expire while it runs.
+            if (noAds) {
+                gathering = false
+                updatePrivacy(info)
+                return@requestConsentInfoUpdate
+            }
             UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
                 gathering = false
                 updatePrivacy(info)
@@ -122,13 +129,13 @@ object Ads {
             gathering = false
             // No answer (offline, for example): use the consent given before, if any.
             updatePrivacy(info)
-            if (info.canRequestAds()) start()
+            if (!noAds && info.canRequestAds()) start()
         })
         // Consent from an earlier launch lets ads load while the update runs.
-        if (info.canRequestAds()) start()
+        if (!noAds && info.canRequestAds()) start()
     }
 
-    /** Opens Google's form where people change their ad choices. */
+    /** Opens Google's form where people change their ad and analytics choices. */
     fun showPrivacyOptions(activity: Activity) {
         UserMessagingPlatform.showPrivacyOptionsForm(activity) {
             val info = UserMessagingPlatform.getConsentInformation(activity)

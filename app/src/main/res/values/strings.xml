@@ -300,9 +300,9 @@
     <string name="restore_none">No Pro purchase was found for this Google account.</string>
     <string name="restore_failed">Couldn’t reach Google Play. Check the connection and try again.</string>
     <string name="ad_not_loaded">No ad is ready yet. Try again in a moment.</string>
-    <string name="ads">Ads</string>
+    <string name="privacy">Privacy</string>
     <string name="privacy_options">Privacy options</string>
-    <string name="privacy_options_detail">Change how ads use your data</string>
+    <string name="privacy_options_detail">Change how ads and analytics use your data</string>
     <string name="debug_pro_on">Test build: Pro turned on.</string>
 
     <!-- Settings -->

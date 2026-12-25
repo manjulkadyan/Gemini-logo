@@ -132,10 +132,10 @@ fun SettingsScreen(vm: MainViewModel) {
                 Hairline(Modifier.padding(start = Space.l))
                 SettingRow(stringResource(R.string.restore_purchase), null, vm::restorePurchase)
             }
-            // Only where the law asks for it (EEA, UK, Switzerland), and only while ads can show.
+            // Only where the law asks for it (EEA, UK, Switzerland). Pro users need it too, for analytics.
             val privacyOptions by Ads.privacyOptionsRequired.collectAsState()
-            if (privacyOptions && !vm.pro) {
-                SectionLabel(stringResource(R.string.ads))
+            if (privacyOptions) {
+                SectionLabel(stringResource(R.string.privacy))
                 Column(Modifier.fillMaxWidth().background(c.surface)) {
                     SettingRow(stringResource(R.string.privacy_options), stringResource(R.string.privacy_options_detail), {
                         context.findActivity()?.let(Ads::showPrivacyOptions)
