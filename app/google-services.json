@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "932640854553",
+    "project_id": "unblend-85138",
+    "storage_bucket": "unblend-85138.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:932640854553:android:3511fc795f6c783a8d9088",
+        "android_client_info": {
+          "package_name": "com.manjulkadyan.unblend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA0Jbb_CEfuPNUXicyfuljpBghSRk8ApHM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
