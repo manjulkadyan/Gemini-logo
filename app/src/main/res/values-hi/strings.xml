@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="share_label">Unblend से निशान हटाएं</string>
     <string name="back">वापस</string>
     <string name="close">बंद करें</string>
@@ -133,7 +133,8 @@
         <item quantity="one">%d चीज़ चुनी गई</item>
         <item quantity="other">%d चीज़ें चुनी गईं</item>
     </plurals>
-    <plurals name="erase_objects">
+    <!-- Hindi uses "one" for 0 as well, but the button never counts below 1, so no number is needed. -->
+    <plurals name="erase_objects" tools:ignore="ImpliedQuantity">
         <item quantity="one">चीज़ मिटाएं</item>
         <item quantity="other">चीज़ें मिटाएं</item>
     </plurals>

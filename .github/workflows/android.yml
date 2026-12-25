@@ -35,3 +35,7 @@ jobs:
         with:
           name: unblend-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      # Shrinks the code too, and uses other library versions than debug, so it can fail on its own.
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease

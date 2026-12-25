@@ -33,13 +33,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleShare(intent)
         Ads.gatherConsent(this)
+        // Listens before the refresh below, which is where an expired Pro turns off.
         lifecycleScope.launch {
-            Billing.refresh()
             Billing.pro.drop(1).collect { pro ->
                 Ads.onProChanged(pro)
                 if (!pro) Ads.gatherConsent(this@MainActivity)
             }
         }
+        lifecycleScope.launch { Billing.refresh() }
         setContent {
             SystemBarsFollowTheme(vm.theme)
             UnblendTheme(vm.theme) { UnblendApp(vm) }
