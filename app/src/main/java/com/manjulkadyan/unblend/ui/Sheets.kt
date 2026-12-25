@@ -37,7 +37,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.manjulkadyan.unblend.CropPreset
 import com.manjulkadyan.unblend.FormatPref
@@ -240,6 +243,13 @@ private fun PlanPicker(vm: MainViewModel) {
         ) { vm.selectPlan(ProPlan.LIFETIME) }
     }
     Spacer(Modifier.height(Space.m))
+    vm.purchaseNote?.let { note ->
+        Text(
+            stringResource(note), style = Ub.type.bodyStrong, color = c.ink,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Spacer(Modifier.height(Space.m))
+    }
     PrimaryButton(
         when (plan) {
             ProPlan.MONTHLY -> stringResource(R.string.unlock_pro_monthly, monthly)
@@ -247,7 +257,8 @@ private fun PlanPicker(vm: MainViewModel) {
             ProPlan.LIFETIME -> stringResource(R.string.unlock_pro_lifetime, lifetime)
         },
         { vm.unlockPro(context.findActivity(), plan) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock,
-        enabled = !vm.billingBusy,
+        // A second purchase while the first one is being confirmed could charge twice.
+        enabled = !vm.billingBusy && vm.purchaseNote != R.string.purchase_pending,
     )
     Spacer(Modifier.height(Space.s))
     Text(stringResource(R.string.pro_terms), style = Ub.type.bodySm, color = c.inkMuted)
