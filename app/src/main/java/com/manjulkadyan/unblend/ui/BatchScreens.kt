@@ -56,7 +56,7 @@ fun ProgressScreen(vm: MainViewModel) {
                         Text(middleEllipsis(item.name), style = Ub.type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Clip)
                         Spacer(Modifier.height(Space.xs))
                         when {
-                            item.cleaned?.facesOnly == false || item.id in b.kept -> ItemStatus(item)
+                            (item.cleaned != null && !item.markLeft) || item.id in b.kept -> ItemStatus(item)
                             item.scan is Scan.NotFound -> ItemStatus(item, skippedText = true)
                             item.id == b.current -> {
                                 StatusLine(R.drawable.ic_find, stringResource(R.string.status_removing), c.ink)
@@ -99,8 +99,8 @@ fun ResultsScreen(vm: MainViewModel) {
     val c = Ub.colors
     val items = vm.items.filter { it.scan !is Scan.CantOpen }
     val cleaned = items.filter { it.cleaned != null }
-    val removed = cleaned.filterNot { it.cleaned!!.facesOnly }
-    val blurred = cleaned.size - removed.size
+    val removed = cleaned.filterNot { it.cleaned!!.facesOnly || it.markLeft }
+    val blurred = cleaned.count { it.cleaned!!.facesOnly }
     val exact = removed.count { it.cleaned!!.method == Removal.Method.EXACT }
     val partly = removed.count { it.cleaned!!.method == Removal.Method.PARTLY_ESTIMATED }
     val estimated = removed.count { it.cleaned!!.method == Removal.Method.ESTIMATED }

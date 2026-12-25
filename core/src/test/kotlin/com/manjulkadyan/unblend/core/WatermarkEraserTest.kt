@@ -205,6 +205,66 @@ class WatermarkEraserTest {
         }
     }
 
+    /** Something next to the mark was erased first, and the fill took half of the mark with it. */
+    @Test
+    fun removesWhatIsLeftOfAPartlyFilledMark() {
+        val eraser = WatermarkEraser()
+        val untouched = stamp(scene(900, 700), 900 - 32 - 48, 700 - 32 - 48, 48)
+        val resized = stamp(scene(768, 600, seed = 7), 768 - 24 - 36, 600 - 24 - 36, 36)
+        for (marked in listOf(untouched, resized)) {
+            val d = assertNotNull(eraser.detect(marked))
+            assertEquals(if (marked === resized) Detection.Match.RESIZED else Detection.Match.ORIGINAL, d.match)
+            val half = d.x + d.size / 2
+            val area = MarkedArea(Region(half - 60, d.y - 20, 60, d.size + 40), BooleanArray(60 * (d.size + 40)) { true })
+            val filled = eraser.eraseMask(marked, area.fullMask(marked.width, marked.height)).image
+            val r = eraser.remove(filled, d, area)
+            for (y in 0 until marked.height) for (x in 0 until marked.width) if (area.contains(x, y)) {
+                assertEquals(filled.pixels[y * marked.width + x], r.image.pixels[y * marked.width + x], "filled pixel $x,$y")
+            }
+            assertTrue(r.changedPixels in 1 until eraser.remove(marked, d).changedPixels)
+            assertTrue(!RemovalCheck.assess(filled, r.image, d, area).worse)
+            // The other half ends up exactly as it does without the earlier fill.
+            if (marked === untouched) {
+                val whole = eraser.remove(marked, d).image
+                for (y in d.y until d.y + d.size) for (x in half until d.x + d.size) {
+                    assertEquals(whole.pixels[y * marked.width + x], r.image.pixels[y * marked.width + x], "unfilled pixel $x,$y")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun refillTakesOutTheWhiteAnEarlierEraseCopiedFromTheMark() {
+        val clean = scene(900, 700)
+        val x0 = 900 - 32 - 48; val y0 = 700 - 32 - 48
+        val marked = stamp(clean, x0, y0, 48)
+        val eraser = WatermarkEraser()
+        val d = assertNotNull(eraser.detect(marked))
+        // The left half of the mark is erased, up to its middle, where it is brightest.
+        val area = MarkedArea(Region(x0 - 20, y0 - 10, 44, 68), BooleanArray(44 * 68) { true })
+        val erased = eraser.eraseMask(marked, area.fullMask(900, 700)).image
+        val before = eraser.remove(erased, d, area).image
+        val after = before.copy().also { eraser.refill(it, d, area) }
+        fun error(img: RgbImage) = maxError(img, clean, x0, y0, 48)
+        assertTrue(error(after) < error(before) / 2, "before ${error(before)}, after ${error(after)}")
+        for (y in 0 until 700) for (x in 0 until 900) if (!area.contains(x, y)) {
+            assertEquals(before.pixels[y * 900 + x], after.pixels[y * 900 + x])
+        }
+        // An erase somewhere else stays as it is.
+        val far = MarkedArea(Region(100, 100, 50, 50), BooleanArray(2500) { true })
+        assertTrue(before.copy().also { eraser.refill(it, d, far) }.pixels.contentEquals(before.pixels))
+    }
+
+    @Test
+    fun markCountsAsGoneOnlyWhenNearlyAllOfItIsFilled() {
+        val marked = stamp(scene(900, 700), 900 - 32 - 48, 700 - 32 - 48, 48)
+        val m = OverlayMark.from(assertNotNull(WatermarkEraser().detect(marked)))
+        fun box(x: Int, y: Int, w: Int, h: Int) = MarkedArea(Region(x, y, w, h), BooleanArray(w * h) { true })
+        assertTrue(m.isCoveredBy(box(m.x - 5, m.y - 5, 58, 58)))
+        assertTrue(!m.isCoveredBy(box(m.x, m.y, 24, 48)), "half of it")
+        assertTrue(!m.isCoveredBy(box(100, 100, 200, 200)), "somewhere else")
+    }
+
     @Test
     fun smearGuardCatchesRemovalWhereThereIsNoMark() {
         // A wrong guess: full-strength removal on a spot with no logo leaves a dark sparkle.

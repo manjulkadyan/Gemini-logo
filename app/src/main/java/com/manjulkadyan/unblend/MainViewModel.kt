@@ -25,6 +25,7 @@ import com.manjulkadyan.unblend.core.MarkedArea
 import com.manjulkadyan.unblend.core.MovingArea
 import com.manjulkadyan.unblend.core.PhotoLocation
 import com.manjulkadyan.unblend.core.Region
+import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.RemovalCheck
 import com.manjulkadyan.unblend.core.Removal
 import com.manjulkadyan.unblend.core.StaticMarkLearner
@@ -468,7 +469,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = item.mark ?: return
         val base = e.current ?: return
         runEdit(e, item) { onProgress ->
-            if (item.kind == Kind.VIDEO) fixVideo(item, e, VideoFix(mark = m), onProgress)
+            if (item.kind == Kind.VIDEO) fixVideo(item, e, addMark(base.cleaned, m), onProgress)
             else withContext(Dispatchers.Default) {
                 heavy.withPermit { removeImage(item, base, item.detection!!) }
             }
@@ -540,14 +541,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         setCleaned(e.id, v.cleaned)
     }
 
+    /** Removing the mark from a video keeps what was already marked by hand on it. */
+    private fun addMark(c: Cleaned?, m: OverlayMark) = VideoFix(m, c?.fix?.area, c?.fix?.moving.orEmpty())
+
     /** Removes the mark, or returns null when the result would look worse than [base]. */
     private fun removeImage(item: Item, base: Version, d: Detection): Version? {
         val input = ImageIo.toRgb(base.image)
-        val removal = eraser.remove(input, d)
-        if (RemovalCheck.assess(input, removal.image, d).worse) return null
+        // Pixels an earlier edit filled hold no mark any more, so undoing the blend there would darken them.
+        val filled = base.cleaned?.filledArea
+        val removal = eraser.remove(input, d, filled)
+        if (RemovalCheck.assess(input, removal.image, d, filled).worse) return null
+        filled?.let { eraser.refill(removal.image, d, it, aiFill.filler()) }
         val bmp = ImageIo.toBitmap(removal.image)
         val file = ImageIo.writeCache(context, "item${item.id}_v${nextCopy.getAndIncrement()}", bmp)
-        val cleaned = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled)
+        val cleaned = Cleaned(file, removal.method, removal.changedPixels, removal.filledPixels, removal.region, removal.filled, markRemoved = true)
         return Version(bmp, merge(base.cleaned, cleaned))
     }
 
@@ -564,7 +571,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val marked = fix.mark?.let { m ->
             // A learned shape is itself an estimate, so the result is never called exact.
             val method = if (m.learned) Removal.Method.PARTLY_ESTIMATED else Removal.Method.EXACT
-            Cleaned(out, method, m.coverage, 0, m.region, BooleanArray(m.width * m.height), fix = fix)
+            Cleaned(out, method, m.coverage, 0, m.region, BooleanArray(m.width * m.height), fix = fix, markRemoved = true)
         }
         // A moving mark that is not on this frame is shown where it was drawn.
         val areas = listOfNotNull(fix.area) + fix.moving.map { it.at(timeUs) ?: it.area }
@@ -985,8 +992,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun merge(prev: Cleaned?, next: Cleaned): Cleaned {
         if (prev == null) return next
         val faces = prev.faces + next.faces
-        if (prev.changed == 0) return Cleaned(next.file, next.method, next.changed, next.filled, next.region, next.filledMask, faces, next.fix)
-        if (next.changed == 0) return Cleaned(next.file, prev.method, prev.changed, prev.filled, prev.region, prev.filledMask, faces, next.fix)
+        val gone = prev.markRemoved || next.markRemoved
+        if (prev.changed == 0) return Cleaned(next.file, next.method, next.changed, next.filled, next.region, next.filledMask, faces, next.fix, gone)
+        if (next.changed == 0) return Cleaned(next.file, prev.method, prev.changed, prev.filled, prev.region, prev.filledMask, faces, next.fix, gone)
         val a = prev.region; val b = next.region
         val x0 = min(a.x, b.x); val y0 = min(a.y, b.y)
         val x1 = max(a.right, b.right); val y1 = max(a.bottom, b.bottom)
@@ -1005,7 +1013,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             filled >= changed -> Removal.Method.ESTIMATED
             else -> Removal.Method.PARTLY_ESTIMATED
         }
-        return Cleaned(next.file, method, changed, filled, r, mask, faces, next.fix)
+        return Cleaned(next.file, method, changed, filled, r, mask, faces, next.fix, gone)
     }
 
     /** Pixels the brush re-filled that the first removal had already changed. */
@@ -1049,16 +1057,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Success holds the cleaned copy, or null when the smear guard kept the original.
                 val result = runCatching {
                     if (item.kind == Kind.VIDEO) {
-                        removeVideo(item, VideoFix(mark = m), VideoIo.posterTimeUs(item.durationMs)) { p ->
+                        removeVideo(item, addMark(item.cleaned, m), VideoIo.posterTimeUs(item.durationMs)) { p ->
                             batch = batch?.copy(currentProgress = p)
                             WorkProgress.update(run, WorkProgress.Status(index, ids.size, p, item.name))
                         }
                     } else withContext(Dispatchers.Default) {
                         heavy.withPermit {
-                            // Blurred faces stay blurred: go on from that copy, not from the original.
-                            val blurred = item.cleaned
-                            val bmp = if (blurred != null) ImageIo.readCache(blurred.file) else ImageIo.decode(context.contentResolver, item.uri)
-                            val v = removeImage(item, Version(bmp, blurred), d!!)
+                            // Earlier edits stay: go on from that copy, not from the original.
+                            val edited = item.cleaned
+                            val bmp = if (edited != null) ImageIo.readCache(edited.file) else ImageIo.decode(context.contentResolver, item.uri)
+                            val v = removeImage(item, Version(bmp, edited), d!!)
                             bmp.recycle()
                             v?.image?.recycle()
                             v?.cleaned
@@ -1092,6 +1100,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 backStack = backStack.dropLast(1) + Screen.Results
             }
         }
+        // The AI fill may have been loaded to mend an earlier erase that touched the mark.
+        batchJob?.invokeOnCompletion { viewModelScope.launch(Dispatchers.Default) { aiFill.close() } }
         if (background) batchJob?.invokeOnCompletion { WorkProgress.end(run, cleanedCount) }
     }
 
