@@ -387,4 +387,34 @@
     <string name="model_not_downloaded">Not downloaded. Tap to get it, %1$s.</string>
     <string name="model_delete">Delete AI downloads</string>
     <string name="model_delete_detail">Frees %1$s. You can download them again.</string>
+
+    <!-- Hidden photo data -->
+    <string name="hidden_data">Hidden data</string>
+    <string name="see_hidden_data">See it</string>
+    <string name="holds_location_camera">This photo holds its location and camera data</string>
+    <string name="holds_location">This photo holds its location</string>
+    <string name="holds_camera">This photo holds camera data</string>
+    <string name="holds_other">This photo holds hidden data</string>
+    <string name="hidden_data_intro">%1$s holds data you can’t see in the picture. Anyone who gets the original file can read it.</string>
+    <string name="hidden_data_none">No location or camera data found</string>
+    <string name="hidden_data_none_body">Unblend looked for a location, camera details, a date and an author in this file and found none.</string>
+    <string name="hidden_data_copy_note">Copies you save or share from Unblend are new files without this data. They don’t keep Content Credentials either. Your original stays as it is, with the data still in it.</string>
+    <string name="save_without_data">Save without this data</string>
+    <string name="data_location">Location</string>
+    <string name="data_taken">Taken</string>
+    <string name="data_camera">Camera</string>
+    <string name="data_lens">Lens</string>
+    <string name="data_settings">Camera settings</string>
+    <string name="data_serial">Camera serial number</string>
+    <string name="data_author">Author</string>
+    <string name="data_software">Software</string>
+    <string name="data_description">Description</string>
+    <string name="location_hidden">This photo holds a location, but Android hid it from Unblend.</string>
+    <string name="location_pick_again">Choose it again to see the location</string>
+    <string name="location_other_photo">That’s a different photo. Choose the same one to see its location.</string>
+    <string name="location_not_shared">The location wasn’t shared. Turn on location in the picker and choose the photo again.</string>
+    <string name="left_out_location_camera">The saved copy leaves out the location and camera data</string>
+    <string name="left_out_location">The saved copy leaves out the location</string>
+    <string name="left_out_camera">The saved copy leaves out the camera data</string>
+    <string name="left_out_other">The saved copy leaves out the hidden data</string>
 </resources>
