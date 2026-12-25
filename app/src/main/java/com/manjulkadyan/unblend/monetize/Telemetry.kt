@@ -127,6 +127,8 @@ object Ev {
     const val COPY_FAILED = "copy_failed"
     const val PASTE_FAILED = "paste_failed"
     const val BRUSH_USED = "brush_used"
+    const val OBJECT_TAPPED = "object_tapped"
+    const val OBJECTS_ERASED = "objects_erased"
     const val TEXT_SEARCHED = "text_searched"
     const val TEXT_REMOVED = "text_removed"
     const val MARK_FOLLOWED = "mark_followed"

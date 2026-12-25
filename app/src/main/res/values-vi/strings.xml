@@ -68,6 +68,7 @@
     <string name="place_bottom">dưới cùng</string>
     <string name="place_bottom_right">dưới cùng bên phải</string>
     <string name="mode_auto">Tự động</string>
+    <string name="mode_object">Vật thể</string>
     <string name="mode_text">Chữ</string>
     <string name="mark_found_at">Đã tìm thấy dấu AI, %1$s</string>
     <string name="no_mark_found">Không tìm thấy dấu AI đã biết</string>
@@ -115,6 +116,21 @@
     <string name="brush_size">Cỡ cọ</string>
     <string name="brush_px">%d px</string>
     <string name="clear">Xóa</string>
+    <string name="object_hint">Chạm vào vật thể để chọn.</string>
+    <string name="object_hint_more">Chạm thêm để chọn tiếp, chạm lại để bỏ ra. Vùng chọn chưa đúng? Hãy đổi vùng chọn.</string>
+    <string name="object_finding">Đang tìm vật thể…</string>
+    <string name="object_not_found">Không thấy vật thể rõ ràng ở đó. Hãy chạm vào giữa vật, hoặc đánh dấu thủ công.</string>
+    <string name="object_next_area">Đổi vùng chọn</string>
+    <string name="object_selection">Chọn vật thể</string>
+    <string name="objects_title">Tải tính năng chọn vật thể?</string>
+    <string name="objects_body">Tính năng này tìm vật thể bạn chạm vào. Bạn cần tải %1$s một lần. Sau đó tính năng này hoạt động ngoại tuyến và ảnh vẫn ở trên điện thoại này.</string>
+    <string name="object_failed">Không tìm được vật thể trên điện thoại này. Hãy đánh dấu thủ công.</string>
+    <plurals name="objects_selected">
+        <item quantity="other">Đã chọn %d vật thể</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="other">Xóa vật thể</item>
+    </plurals>
     <string name="text_searching">Đang tìm chữ</string>
     <string name="text_downloading">Đang tải công cụ tìm chữ từ Google Play. Chỉ cần tải một lần.</string>
     <string name="text_not_ready">Điện thoại này chưa có công cụ tìm chữ. Hãy kết nối internet rồi thử lại.</string>

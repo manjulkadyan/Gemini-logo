@@ -68,6 +68,7 @@
     <string name="place_bottom">아래쪽</string>
     <string name="place_bottom_right">오른쪽 아래</string>
     <string name="mode_auto">자동</string>
+    <string name="mode_object">개체</string>
     <string name="mode_text">텍스트</string>
     <string name="mark_found_at">AI 마크 발견, %1$s</string>
     <string name="no_mark_found">알려진 AI 마크 없음</string>
@@ -115,6 +116,21 @@
     <string name="brush_size">브러시 크기</string>
     <string name="brush_px">%d px</string>
     <string name="clear">지우기</string>
+    <string name="object_hint">지울 개체를 탭하세요.</string>
+    <string name="object_hint_more">더 탭해 추가하거나, 선택한 개체를 다시 탭해 빼세요. 범위가 맞지 않으면 영역을 바꾸세요.</string>
+    <string name="object_finding">개체 찾는 중…</string>
+    <string name="object_not_found">뚜렷한 개체를 찾지 못했습니다. 가운데를 탭하거나 직접 표시하세요.</string>
+    <string name="object_next_area">영역 바꾸기</string>
+    <string name="object_selection">개체 선택</string>
+    <string name="objects_title">개체 선택을 받을까요?</string>
+    <string name="objects_body">개체 선택은 탭한 대상을 찾아 줍니다. 처음 한 번 %1$s를 다운로드해야 합니다. 그 뒤에는 오프라인으로 작동하며 사진은 이 휴대전화에만 남습니다.</string>
+    <string name="object_failed">이 휴대전화에서 개체를 찾을 수 없습니다. 직접 표시하세요.</string>
+    <plurals name="objects_selected">
+        <item quantity="other">개체 %d개 선택됨</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="other">개체 지우기</item>
+    </plurals>
     <string name="text_searching">텍스트를 찾는 중</string>
     <string name="text_downloading">Google Play에서 텍스트 찾기 도구를 받는 중입니다. 한 번만 받으면 됩니다.</string>
     <string name="text_not_ready">텍스트 찾기 도구가 아직 이 휴대전화에 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.</string>

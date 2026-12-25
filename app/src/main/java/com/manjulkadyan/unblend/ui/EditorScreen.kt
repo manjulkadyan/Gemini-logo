@@ -133,6 +133,7 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
                 when {
                     compare -> ComparePanel(vm, item, e)
                     e.mode == EditMode.BRUSH -> BrushPanel(vm, item, e)
+                    e.mode == EditMode.OBJECT -> ObjectPanel(vm, item, e)
                     e.mode == EditMode.TEXT -> TextPanel(vm, item, e)
                     else -> AutoPanel(vm, item, e)
                 }
@@ -141,7 +142,7 @@ fun EditorScreen(vm: MainViewModel, id: Long) {
     }
 }
 
-// Canvas: whole image, mark overlay, brush ------------------------------------
+// Canvas: whole image, mark overlay, brush, tapped objects ------------------------------------
 
 @Composable
 private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
@@ -153,6 +154,9 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
     val overlay = remember(d, markArgb) { d?.let { markOverlay(it, markArgb) } }
     val live = remember { mutableStateListOf<Offset>() }
     val brushing = e.mode == EditMode.BRUSH
+    val picking = e.mode == EditMode.OBJECT
+    val filmArgb = c.markFilm.toArgb()
+    val picked = remember(e.objects, filmArgb) { e.objects.map { it.area to maskOverlay(it.area.mask, it.area.region.width, it.area.region.height, filmArgb) } }
     val text = if (e.mode == EditMode.TEXT) e.text as? TextSearch.Found else null
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas)) {
@@ -195,6 +199,10 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                         live.clear()
                     }
                 }
+                .pointerInput(picking, scale, left, top) {
+                    if (!picking) return@pointerInput
+                    detectTapGestures { p -> toImage(p).let { vm.tapObject(it.x, it.y) } }
+                }
                 .pointerInput(text?.boxes, scale, left, top) {
                     val boxes = text?.boxes ?: return@pointerInput
                     detectTapGestures { p ->
@@ -226,6 +234,15 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
                     size = Size(sw + 2 * inset, sh + 2 * inset),
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
                 )
+            }
+            if (picking) {
+                picked.forEach { (o, film) ->
+                    drawImage(
+                        film, dstOffset = IntOffset((left + o.region.x * scale).roundToInt(), (top + o.region.y * scale).roundToInt()),
+                        dstSize = IntSize(max(1, (o.region.width * scale).roundToInt()), max(1, (o.region.height * scale).roundToInt())),
+                    )
+                }
+                e.tap?.let { drawCircle(c.mark, 14.dp.toPx(), Offset(left + it.first * scale, top + it.second * scale), style = Stroke(2.dp.toPx())) }
             }
             text?.boxes?.forEachIndexed { i, box ->
                 val outline = outline(box) { x, y -> Offset(left + x * scale, top + y * scale) }
@@ -260,7 +277,7 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
             }
         }
         val chip: Pair<String, Int>? = when {
-            brushing || e.mode == EditMode.TEXT -> null
+            e.mode != EditMode.AUTO -> null
             d != null -> stringResource(R.string.mark_found_at, placeLabel(placeOf(d.region, bmp.width, bmp.height))) to R.drawable.ic_find
             else -> stringResource(R.string.no_mark_found) to R.drawable.ic_not_found
         }
@@ -270,6 +287,12 @@ private fun EditCanvas(vm: MainViewModel, item: Item, e: EditorState) {
             CanvasChip(
                 stringResource(R.string.marked_pixels, count(e.markedPixels)),
                 Modifier.align(Alignment.TopStart).padding(Space.m), icon = R.drawable.ic_brush,
+            )
+        } else if (picking && (e.tap != null || e.objects.isNotEmpty())) {
+            CanvasChip(
+                if (e.tap != null) stringResource(R.string.object_finding)
+                else pluralStringResource(R.plurals.objects_selected, e.objects.size, e.objects.size),
+                Modifier.align(Alignment.TopStart).padding(Space.m), icon = R.drawable.ic_object,
             )
         }
     }
@@ -481,26 +504,33 @@ private fun DrawScope.drawLoupe(
 /** Blue film over the pixels that were filled by estimate, region-sized. */
 private fun filledOverlay(cleaned: Cleaned, filmArgb: Int): ImageBitmap? {
     if (cleaned.filled == 0 || cleaned.region.width == 0) return null
-    val px = IntArray(cleaned.region.width * cleaned.region.height) { if (cleaned.filledMask.getOrElse(it) { false }) filmArgb else 0 }
-    return Bitmap.createBitmap(px, cleaned.region.width, cleaned.region.height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    return maskOverlay(cleaned.filledMask, cleaned.region.width, cleaned.region.height, filmArgb)
+}
+
+private fun maskOverlay(mask: BooleanArray, width: Int, height: Int, filmArgb: Int): ImageBitmap {
+    val px = IntArray(width * height) { if (mask.getOrElse(it) { false }) filmArgb else 0 }
+    return Bitmap.createBitmap(px, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 // Panels ---------------------------------------------------------------------
 
-private val MODES = listOf(
-    EditMode.AUTO to R.string.mode_auto,
-    EditMode.BRUSH to R.string.mode_by_hand,
-    EditMode.TEXT to R.string.mode_text,
-)
-
 @Composable
 private fun ModeSwitch(vm: MainViewModel, item: Item, e: EditorState) {
+    val modes = EditMode.entries.filter { item.kind == Kind.IMAGE || !it.photoOnly }
     Segmented(
-        options = MODES.map { stringResource(it.second) },
-        selected = MODES.indexOfFirst { it.first == e.mode },
-        onSelect = { vm.setMode(MODES[it].first) },
-        // Finding text works on images only.
-        enabled = MODES.map { !e.working && (it.first != EditMode.TEXT || item.kind == Kind.IMAGE) },
+        options = modes.map {
+            stringResource(
+                when (it) {
+                    EditMode.AUTO -> R.string.mode_auto
+                    EditMode.BRUSH -> R.string.mode_by_hand
+                    EditMode.OBJECT -> R.string.mode_object
+                    EditMode.TEXT -> R.string.mode_text
+                },
+            )
+        },
+        selected = modes.indexOf(e.mode),
+        onSelect = { vm.setMode(modes[it]) },
+        enabled = modes.map { !e.working },
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(Space.m))
@@ -687,6 +717,41 @@ private fun FollowedStrip(m: MovingArea, durationMs: Long) {
     if (percent < 97) {
         Spacer(Modifier.height(Space.xs))
         Text(stringResource(R.string.followed_gaps), style = Ub.type.caption, color = c.inkMuted)
+    }
+}
+
+@Composable
+private fun ObjectPanel(vm: MainViewModel, item: Item, e: EditorState) {
+    ModeSwitch(vm, item, e)
+    val ready = e.objects.isNotEmpty() && e.tap == null && !e.working
+    Text(
+        stringResource(
+            when {
+                e.working -> R.string.working
+                e.objects.isEmpty() -> R.string.object_hint
+                else -> R.string.object_hint_more
+            },
+        ),
+        style = Ub.type.bodySm, color = Ub.colors.inkMuted,
+        // Room for the longest hint, so the photo does not move between taps.
+        minLines = 2,
+    )
+    if (e.working) {
+        Spacer(Modifier.height(Space.xs))
+        ThinProgress(e.progress ?: 0f)
+    }
+    Spacer(Modifier.height(Space.s))
+    SecondaryButton(
+        stringResource(R.string.object_next_area), vm::nextArea, Modifier.fillMaxWidth(),
+        enabled = ready && e.objects.last().hasOthers,
+    )
+    Spacer(Modifier.height(Space.s))
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        SecondaryButton(stringResource(R.string.clear), vm::clearObjects, Modifier.weight(1f), enabled = ready)
+        PrimaryButton(
+            pluralStringResource(R.plurals.erase_objects, max(1, e.objects.size)), vm::eraseObjects,
+            Modifier.weight(1.4f), enabled = ready,
+        )
     }
 }
 

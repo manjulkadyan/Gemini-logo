@@ -83,6 +83,7 @@
 
     <!-- Editor -->
     <string name="mode_auto">Auto</string>
+    <string name="mode_object">Object</string>
     <string name="mode_text">Text</string>
     <string name="mark_found_at">AI mark found, %1$s</string>
     <string name="no_mark_found">No known AI mark found</string>
@@ -130,6 +131,23 @@
     <string name="brush_size">Brush size</string>
     <string name="brush_px">%d px</string>
     <string name="clear">Clear</string>
+    <string name="object_hint">Tap an object to select it.</string>
+    <string name="object_hint_more">Tap more to add them, or tap a selected one to remove it. Too much or too little? Change the area.</string>
+    <string name="object_finding">Finding the object…</string>
+    <string name="object_not_found">No clear object there. Tap its middle, or mark it by hand.</string>
+    <string name="object_next_area">Change area</string>
+    <string name="object_selection">Object selection</string>
+    <string name="objects_title">Get object selection?</string>
+    <string name="objects_body">Object selection finds what you tap. It needs a one-time download of %1$s. After that it works offline, and your photos stay on this phone.</string>
+    <string name="object_failed">Could not look for objects on this phone. Mark it by hand instead.</string>
+    <plurals name="objects_selected">
+        <item quantity="one">%d object selected</item>
+        <item quantity="other">%d objects selected</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="one">Erase object</item>
+        <item quantity="other">Erase objects</item>
+    </plurals>
     <string name="text_searching">Looking for text</string>
     <string name="text_downloading">Getting the text finder from Google Play. This happens once.</string>
     <string name="text_not_ready">The text finder isn’t on this phone yet. Connect to the internet and try again.</string>
