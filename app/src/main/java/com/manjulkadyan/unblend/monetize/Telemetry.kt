@@ -15,6 +15,8 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
  */
 object Telemetry {
     private var analytics: FirebaseAnalytics? = null
+    /** Properties set before Analytics was allowed are lost, so they are sent again then. */
+    private val properties = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** True when Firebase started, so Remote Config and Crashlytics can be used too. */
     var firebaseReady = false
@@ -26,6 +28,18 @@ object Telemetry {
         }.getOrDefault(false)
         if (!firebaseReady) return
         analytics = runCatching { FirebaseAnalytics.getInstance(context) }.getOrNull()
+    }
+
+    /**
+     * Turns Analytics on or off. The manifest keeps it off until the consent check says it may
+     * run. Firebase remembers the last value for the next launch.
+     */
+    fun allowAnalytics(allowed: Boolean) {
+        val a = analytics ?: return
+        runCatching {
+            a.setAnalyticsCollectionEnabled(allowed)
+            if (allowed) properties.forEach { (k, v) -> a.setUserProperty(k, v) }
+        }
     }
 
     fun event(name: String, vararg params: Pair<String, Any>) {
@@ -55,6 +69,7 @@ object Telemetry {
 
     fun userProperty(name: String, value: String?) {
         if (BuildConfig.DEBUG) Log.d(TAG, "user_property $name=$value")
+        if (value == null) properties.remove(name) else properties[name] = value
         runCatching { analytics?.setUserProperty(name, value) }
     }
 
@@ -109,6 +124,7 @@ object Ev {
     const val PURCHASE_STARTED = "purchase_started"
     const val PURCHASE_COMPLETED = "purchase_completed"
     const val PURCHASE_CANCELLED = "purchase_cancelled"
+    const val PURCHASE_PENDING = "purchase_pending"
     const val PURCHASE_FAILED = "purchase_failed"
     const val RESTORE_COMPLETED = "restore_completed"
     const val REWARDED_EARNED = "rewarded_earned"

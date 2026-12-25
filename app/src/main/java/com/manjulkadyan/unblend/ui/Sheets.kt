@@ -37,7 +37,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.manjulkadyan.unblend.CropPreset
 import com.manjulkadyan.unblend.FormatPref
@@ -49,6 +52,7 @@ import com.manjulkadyan.unblend.ProPlan
 import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.SaveRequest
 import com.manjulkadyan.unblend.monetize.Ads
+import com.manjulkadyan.unblend.monetize.Billing
 import com.manjulkadyan.unblend.monetize.findActivity
 import kotlinx.coroutines.delay
 
@@ -222,16 +226,30 @@ private fun PlanPicker(vm: MainViewModel) {
     val monthly = vm.prices[ProPlan.MONTHLY] ?: stringResource(R.string.price_monthly)
     val yearly = vm.prices[ProPlan.YEARLY] ?: stringResource(R.string.price_yearly)
     val lifetime = vm.prices[ProPlan.LIFETIME] ?: stringResource(R.string.price_lifetime)
+    // From the prices on screen, so it is right in every currency. Built-in prices: $1 and $7.
+    val saving = if (vm.prices.isEmpty()) BUILT_IN_SAVING else Billing.yearlySaving()
+    val yearlyDetail = if (saving != null) stringResource(R.string.plan_yearly_detail, yearly, saving)
+    else stringResource(R.string.plan_yearly_detail_plain, yearly)
+    // The regular price is only known in US dollars, so other currencies leave it out.
+    val currency = vm.prices[ProPlan.LIFETIME]?.let { Billing.priceOf(ProPlan.LIFETIME)?.second } ?: "USD"
     RadioRow(stringResource(R.string.plan_monthly), stringResource(R.string.plan_monthly_detail, monthly), plan == ProPlan.MONTHLY) { vm.selectPlan(ProPlan.MONTHLY) }
-    RadioRow(stringResource(R.string.plan_yearly), stringResource(R.string.plan_yearly_detail, yearly), plan == ProPlan.YEARLY) { vm.selectPlan(ProPlan.YEARLY) }
+    RadioRow(stringResource(R.string.plan_yearly), yearlyDetail, plan == ProPlan.YEARLY) { vm.selectPlan(ProPlan.YEARLY) }
     if (vm.lifetimeEnabled) {
         RadioRow(
             stringResource(R.string.plan_lifetime),
-            stringResource(R.string.plan_lifetime_launch_detail, lifetime, stringResource(R.string.price_lifetime_regular)),
+            if (currency == "USD") stringResource(R.string.plan_lifetime_launch_detail, lifetime, stringResource(R.string.price_lifetime_regular))
+            else stringResource(R.string.plan_lifetime_launch_detail_plain, lifetime),
             plan == ProPlan.LIFETIME,
         ) { vm.selectPlan(ProPlan.LIFETIME) }
     }
     Spacer(Modifier.height(Space.m))
+    vm.purchaseNote?.let { note ->
+        Text(
+            stringResource(note), style = Ub.type.bodyStrong, color = c.ink,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Spacer(Modifier.height(Space.m))
+    }
     PrimaryButton(
         when (plan) {
             ProPlan.MONTHLY -> stringResource(R.string.unlock_pro_monthly, monthly)
@@ -239,7 +257,8 @@ private fun PlanPicker(vm: MainViewModel) {
             ProPlan.LIFETIME -> stringResource(R.string.unlock_pro_lifetime, lifetime)
         },
         { vm.unlockPro(context.findActivity(), plan) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock,
-        enabled = !vm.billingBusy,
+        // A second purchase while the first one is being confirmed could charge twice.
+        enabled = !vm.billingBusy && vm.purchaseNote != R.string.purchase_pending,
     )
     Spacer(Modifier.height(Space.s))
     Text(stringResource(R.string.pro_terms), style = Ub.type.bodySm, color = c.inkMuted)
@@ -309,6 +328,7 @@ fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
     }
 }
 
+private const val BUILT_IN_SAVING = 41
 private const val AD_RETRY_FIRST_MS = 5_000L
 private const val AD_RETRY_MAX_MS = 60_000L
 

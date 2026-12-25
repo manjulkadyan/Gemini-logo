@@ -137,8 +137,26 @@ object Ads {
     }
 
     private fun updatePrivacy(info: ConsentInformation) {
+        val analytics = analyticsAllowed(info)
+        Telemetry.allowAnalytics(analytics)
+        if (analytics) Billing.linkAnalytics()
         _privacyOptionsRequired.value =
             info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+    }
+
+    /**
+     * Analytics follows the same consent form as ads. Where the law asks for no consent it may
+     * run. Where the GDPR applies the person must allow purpose 1, storing data on the device.
+     * The form writes the answers to the default preferences, as the IAB TCF standard says.
+     */
+    private fun analyticsAllowed(info: ConsentInformation): Boolean = when (info.consentStatus) {
+        ConsentInformation.ConsentStatus.NOT_REQUIRED -> true
+        ConsentInformation.ConsentStatus.OBTAINED -> {
+            val tcf = app.getSharedPreferences("${app.packageName}_preferences", Context.MODE_PRIVATE)
+            tcf.getInt("IABTCF_gdprApplies", 0) != 1 ||
+                tcf.getString("IABTCF_PurposeConsents", null)?.startsWith("1") == true
+        }
+        else -> false
     }
 
     private fun start() {

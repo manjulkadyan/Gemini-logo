@@ -237,6 +237,7 @@
     <string name="save_failed_other">फ़ाइल लिखी नहीं जा सकी। फिर से कोशिश करें।</string>
     <string name="remove_failed">%1$s से निशान नहीं हट सका: %2$s</string>
     <string name="video_failed_reason">इस फ़ोन पर वीडियो दोबारा एन्कोड नहीं हो सका।</string>
+    <string name="image_failed_reason">यह इमेज प्रोसेस नहीं हो सकी। फिर से कोशिश करें।</string>
     <string name="nothing_to_save">अभी सेव करने को कुछ नहीं है। पहले कोई निशान हटाएं।</string>
     <string name="kept_original">%1$s को वैसा ही रखा: निशान हटाने से धब्बा रह जाता।</string>
     <string name="share_failed">Unblend शेयर करने के लिए फ़ाइल तैयार नहीं कर सका। फिर से कोशिश करें।</string>
@@ -253,9 +254,11 @@
     <string name="plan_monthly">महीने का</string>
     <string name="plan_monthly_detail">%1$s हर महीने</string>
     <string name="plan_yearly">साल का</string>
-    <string name="plan_yearly_detail">%1$s हर साल, महीने वाले से 42%% कम</string>
+    <string name="plan_yearly_detail">%1$s हर साल, महीने वाले से %2$d%% कम</string>
+    <string name="plan_yearly_detail_plain">%1$s हर साल</string>
     <string name="plan_lifetime">हमेशा के लिए</string>
     <string name="plan_lifetime_launch_detail">एक बार %1$s, लॉन्च कीमत (आम तौर पर %2$s)। यह सब्सक्रिप्शन नहीं है।</string>
+    <string name="plan_lifetime_launch_detail_plain">एक बार %1$s, लॉन्च कीमत। यह सब्सक्रिप्शन नहीं है।</string>
     <string name="unlock_pro_monthly">%1$s हर महीने में Pro अनलॉक करें</string>
     <string name="unlock_pro_yearly">%1$s हर साल में Pro अनलॉक करें</string>
     <string name="unlock_pro_lifetime">%1$s में Pro अनलॉक करें</string>
@@ -266,6 +269,7 @@
     <string name="pro_welcome">Pro में आपका स्वागत है। कोई विज्ञापन नहीं और कोई रोज़ की सीमा नहीं।</string>
     <string name="plan_not_available">यह प्लान अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।</string>
     <string name="purchase_failed">खरीदारी पूरी नहीं हुई। आपसे पैसे नहीं लिए गए।</string>
+    <string name="purchase_pending">Google Play अभी आपके पेमेंट की पुष्टि कर रहा है। पुष्टि होते ही Pro चालू हो जाएगा।</string>
     <string name="restore_none">इस Google खाते पर कोई Pro खरीदारी नहीं मिली।</string>
     <string name="restore_failed">Google Play से कनेक्ट नहीं हो सका। कनेक्शन जांचें और फिर कोशिश करें।</string>
     <string name="ad_not_loaded">अभी कोई विज्ञापन तैयार नहीं है। थोड़ी देर में फिर कोशिश करें।</string>

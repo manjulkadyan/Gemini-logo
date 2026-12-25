@@ -163,6 +163,8 @@ shows Google's test ads, and Pro cannot be bought (debug builds can turn Pro on 
    Also set up the GDPR consent message under Privacy and messaging in AdMob. The app shows it
    through Google's User Messaging Platform, and Settings gets a "Privacy options" row where the
    law requires one.
+   Firebase Analytics follows the same answer: it stays off until the consent check says it may
+   run. Without a consent message in AdMob the check can fail, and Analytics then stays off.
 4. **Google Play Console.** Create the Pro products: a monthly and a yearly subscription, and a
    one-time lifetime product if you want one.
 5. **RevenueCat.** Connect the Play app, import the products, and create an entitlement with the
@@ -203,6 +205,7 @@ logcat with the tag `UnblendTelemetry`.
 | `paywall_dismissed` | `source`, `plan_selected` | Pro plans closed without a purchase |
 | `plan_selected` | `plan`, `source` | A plan was tapped |
 | `purchase_started`, `purchase_completed`, `purchase_cancelled` | `plan`, `source`, `price`, `currency` | Purchase flow |
+| `purchase_pending` | same | Google Play still waits for the payment |
 | `purchase_failed` | same, plus `reason` | The purchase failed |
 | `purchase_not_ready` | `plan`, `source` | RevenueCat is not set up |
 | `restore_completed` | `found` | A restore ended |

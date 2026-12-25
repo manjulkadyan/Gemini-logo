@@ -108,6 +108,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var prices by mutableStateOf(Billing.prices.value); private set
     /** True while a purchase or a restore is running. */
     var billingBusy by mutableStateOf(false); private set
+    /**
+     * How the last purchase on the open paywall ended, if not in Pro. The paywall shows it itself,
+     * because it covers the message at the bottom of the screen.
+     */
+    var purchaseNote by mutableStateOf<Int?>(null); private set
     var hasSaved by mutableStateOf(prefs.hasSaved); private set
     var recent by mutableStateOf(listOf<RecentEntry>()); private set
 
@@ -143,7 +148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshRecent()
-        viewModelScope.launch { Billing.pro.collect { pro = it; refreshQuota() } }
+        viewModelScope.launch { Billing.pro.collect { pro = it; refreshQuota(); if (it) onPendingPaid() } }
         Telemetry.userProperty("install_days_bucket", installDaysBucket())
         Telemetry.customKey("screen", "Home")
         viewModelScope.launch { Billing.prices.collect { prices = it } }
@@ -305,7 +310,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             if (versions == null) {
-                snack = Snack.RemoveFailed(item.name)
+                snack = Snack.RemoveFailed(item.name, item.kind == Kind.VIDEO)
                 back()
                 return@launch
             }
@@ -510,7 +515,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { err ->
                     if (err is CancellationException) throw err
                     editor = cur.copy(working = false, progress = null)
-                    snack = if (err is NotFollowed) Snack.Message(R.string.follow_failed) else Snack.RemoveFailed(item.name)
+                    snack = if (err is NotFollowed) Snack.Message(R.string.follow_failed)
+                    else Snack.RemoveFailed(item.name, item.kind == Kind.VIDEO)
                 }
         }
         // Runs however the job ends, including when the editor is closed mid-way.
@@ -683,7 +689,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val cur = editor ?: return@launch
             if (v == null) {
                 editor = cur.copy(working = false, progress = null)
-                snack = Snack.RemoveFailed(item(e.id)?.name ?: "")
+                snack = Snack.RemoveFailed(item(e.id)?.name ?: "", video = false)
             } else {
                 pushVersion(cur, v)
             }
@@ -1560,6 +1566,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Telemetry.event(Ev.FREE_LIMIT_SHOWN, "count" to req.ids.size)
         if (paywallEnabled && first) {
             paywallSource = limitSource(req)
+            purchaseNote = null
             plan = defaultPlan(); planTouched = false
             Telemetry.event(Ev.PAYWALL_SHOWN, "source" to limitSource(req))
         }
@@ -1592,6 +1599,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openProSheet(source: String) {
         if (pro) return
         proSheet = true
+        purchaseNote = null
         paywallSource = source
         plan = defaultPlan(); planTouched = false
         Ads.suppressAppOpen = true
@@ -1615,6 +1623,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         paywallSource = null
         limitBatch = emptyList()
         Ads.suppressAppOpen = false
+    }
+
+    /** Google Play confirmed a payment while the paywall still waits for it: go on as after a purchase. */
+    private fun onPendingPaid() {
+        if (purchaseNote != R.string.purchase_pending) return
+        purchaseNote = null
+        if (!proSheet && freeLimit == null) return
+        closePaywalls()
+        snack = Snack.Message(R.string.pro_welcome)
+        freeLimit?.let { req -> freeLimit = null; perform(req) }
     }
 
     /** A soft upsell after the last free save of the day, or after a batch of three or more. */
@@ -1652,6 +1670,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (activity == null || billingBusy) return
         billingBusy = true
+        purchaseNote = null
         Ads.suppressAppOpen = true
         Ads.skipNextAppOpen()
         val price = Billing.priceOf(plan)
@@ -1674,10 +1693,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Billing.Result.Cancelled -> Telemetry.event(Ev.PURCHASE_CANCELLED, *params)
                 Billing.Result.NotAvailable -> {
                     Telemetry.event(Ev.PURCHASE_FAILED, *params, "reason" to "not_available")
+                    purchaseNote = R.string.plan_not_available
                     snack = Snack.Message(R.string.plan_not_available)
+                }
+                Billing.Result.Pending -> {
+                    // Pro turns on by itself when Google Play confirms the payment.
+                    Telemetry.event(Ev.PURCHASE_PENDING, *params)
+                    purchaseNote = R.string.purchase_pending
+                    snack = Snack.Message(R.string.purchase_pending)
                 }
                 is Billing.Result.Failed -> {
                     Telemetry.event(Ev.PURCHASE_FAILED, *params, "reason" to "error")
+                    purchaseNote = R.string.purchase_failed
                     snack = Snack.Message(R.string.purchase_failed)
                 }
             }
