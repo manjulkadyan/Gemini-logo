@@ -22,8 +22,23 @@ val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 fun key(name: String, fallback: String = ""): String =
-    (localProps.getProperty(name) ?: System.getenv(name.uppercase().replace('.', '_')))
-        ?.takeIf { it.isNotBlank() } ?: fallback
+    listOf(localProps.getProperty(name), System.getenv(name.uppercase().replace('.', '_')))
+        .firstOrNull { !it.isNullOrBlank() } ?: fallback
+
+// The upload key for Google Play. Without it, release builds are left unsigned, as in CI.
+val signingKeys = listOf("release.storeFile", "release.storePassword", "release.keyAlias", "release.keyPassword")
+    .map { key(it) }
+val canSign = signingKeys.all { it.isNotEmpty() }
+
+// Says so when a release build would earn nothing or could not be uploaded.
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it.path == ":app:bundleRelease" || it.path == ":app:assembleRelease" }) {
+        val adKeys = listOf("admob.appId", "admob.banner", "admob.interstitial", "admob.rewarded", "admob.appOpen")
+        val missing = (adKeys + "revenuecat.apiKey").filter { key(it).isEmpty() }
+        if (missing.isNotEmpty()) logger.warn("Not ready for Google Play. Missing keys: ${missing.joinToString()}")
+        if (!canSign) logger.warn("Not ready for Google Play. This release build is not signed.")
+    }
+}
 
 android {
     namespace = "com.manjulkadyan.unblend"
@@ -44,8 +59,18 @@ android {
         buildConfigField("String", "REVENUECAT_API_KEY", "\"${key("revenuecat.apiKey")}\"")
     }
 
+    signingConfigs {
+        if (canSign) create("release") {
+            storeFile = rootProject.file(signingKeys[0])
+            storePassword = signingKeys[1]
+            keyAlias = signingKeys[2]
+            keyPassword = signingKeys[3]
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

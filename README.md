@@ -116,16 +116,37 @@ Requires JDK 17 and the Android SDK (API 36).
 ./gradlew :app:assembleDebug  # APK in app/build/outputs/apk/debug/
 ```
 
-CI builds the debug APK on every push and uploads it as the `unblend-debug-apk` artifact.
+CI builds the debug APK on every push and uploads it as the `unblend-debug-apk` artifact. It also builds
+the release APK, unsigned, to catch problems that only a shrunk build has.
+
+### Release build
+
+```bash
+./gradlew :app:bundleRelease  # AAB in app/build/outputs/bundle/release/
+```
+
+The build is signed when `local.properties` holds the upload key. Never commit the key or its passwords:
+
+```properties
+release.storeFile=unblend-upload.jks
+release.storePassword=...
+release.keyAlias=upload
+release.keyPassword=...
+```
+
+The build needs a connection, because it sends the Crashlytics mapping file to Firebase. It prints a warning
+when the upload key, an AdMob ID or the RevenueCat key is missing. Raise `versionCode` in
+`app/build.gradle.kts` for every upload. [RELEASE.md](RELEASE.md) lists what to do and test first.
 
 ## Setup for Firebase, AdMob and RevenueCat
 
-The app builds and runs without any of these keys. Without them, Firebase does nothing, AdMob
-shows Google's test ads, and Pro cannot be bought (debug builds can turn Pro on to test the flow).
+Firebase is set up in the repository. The app builds and runs without the other keys: AdMob then shows
+Google's test ads, and Pro cannot be bought (debug builds can turn Pro on to test the flow).
 
-1. **Firebase.** Create an Android app with the ID `com.manjulkadyan.unblend` in the Firebase
-   console. Put the downloaded `google-services.json` in `app/`. The Google Services and
-   Crashlytics Gradle plugins apply only when that file exists. Do not commit the file.
+1. **Firebase.** `app/google-services.json` is in the repository. Its API key ships inside every APK, so
+   it is not a secret, but restrict it in the Google Cloud console to the Android app
+   `com.manjulkadyan.unblend` and its signing certificates. To use another Firebase project, replace
+   the file. Without it the app still builds, and Analytics, Remote Config and Crashlytics do nothing.
 2. **Remote Config.** You can set these keys in the Firebase console. The app has a default for each:
 
    | Key | Default | Effect |
@@ -162,11 +183,12 @@ shows Google's test ads, and Pro cannot be bought (debug builds can turn Pro on 
 
    Also set up the GDPR consent message under Privacy and messaging in AdMob. The app shows it
    through Google's User Messaging Platform, and Settings gets a "Privacy options" row where the
-   law requires one.
+   law requires one, for Pro users too.
    Firebase Analytics follows the same answer: it stays off until the consent check says it may
    run. Without a consent message in AdMob the check can fail, and Analytics then stays off.
 4. **Google Play Console.** Create the Pro products: a monthly and a yearly subscription, and a
-   one-time lifetime product if you want one.
+   one-time lifetime product if you want one. The app shows $1 a month, $7 a year and $4.99 lifetime
+   (a launch price, with $15 as the regular price) until the real prices load.
 5. **RevenueCat.** Connect the Play app, import the products, and create an entitlement with the
    ID `pro`. Attach every Pro product to it. Make a current offering with the Monthly, Annual and
    Lifetime packages. Put the Google public API key in `local.properties`:
@@ -227,8 +249,8 @@ User properties: `pro`, `plan`, `free_saves_left_bucket` (`0`, `1-2`, `3+`) and
 `screen`. When Firebase and RevenueCat both run, the app sends the Analytics app instance ID to
 RevenueCat.
 
-CI can pass the same values as environment variables, for example `ADMOB_APPID` and
-`REVENUECAT_APIKEY`.
+CI can pass the same values as environment variables, for example `ADMOB_APPID`,
+`REVENUECAT_APIKEY` and `RELEASE_STOREFILE`.
 
 To benchmark the engine on your own images:
 
@@ -246,9 +268,6 @@ data, such as the device model, the app version and how long a call took. Google
 
 ## Not in this version
 
-- Play Billing and AdMob. The Pro and "watch an ad" buttons are in place; release builds say they are
-  not set up yet, debug builds simulate them so the flow can be tried. Free saves: 3 a day. Pro plans:
-  $1 a month, $7 a year or $15 lifetime.
 - Templates for other AI tools' visible marks.
 - Face blur on video.
 
