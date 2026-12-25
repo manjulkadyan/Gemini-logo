@@ -64,11 +64,21 @@ class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetecto
     /**
      * Removes a detected logo. Untouched downloads and plain crops are restored exactly.
      * For resized copies the resampled outline cannot be inverted, so that thin band is
-     * filled by estimate and counted as such.
+     * filled by estimate and counted as such. Pixels in [keep] are left alone: they were
+     * filled earlier, so there is no logo on them to undo.
      */
-    fun remove(source: RgbImage, d: Detection): Removal {
+    fun remove(source: RgbImage, d: Detection, keep: MarkedArea? = null): Removal {
         val out = source.copy()
-        val changed = AlphaUnblender.apply(out, d, d.gain)
+        var changed = AlphaUnblender.apply(out, d, d.gain)
+        if (keep != null) {
+            val t = AlphaTemplate.of(d.size, d.variant)
+            for (ty in 0 until d.size) for (tx in 0 until d.size) {
+                if (!keep.contains(d.x + tx, d.y + ty) || !AlphaUnblender.touches(t.alpha[ty * d.size + tx], d.gain)) continue
+                val idx = (d.y + ty) * out.width + d.x + tx
+                out.pixels[idx] = source.pixels[idx]
+                changed--
+            }
+        }
         val region = Region(d.x, d.y, d.size, d.size)
         val filled = BooleanArray(d.size * d.size)
         var filledCount = 0
@@ -81,7 +91,8 @@ class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetecto
                 val i = ty * d.size + tx
                 // Steep alpha edges are where a resampled logo leaves a halo.
                 val edgeHere = maxOf(edges[i], if (tx > 0) edges[i - 1] else 0f, if (ty > 0) edges[i - d.size] else 0f)
-                if (AlphaUnblender.touches(t.alpha[i], d.gain) && edgeHere >= EDGE_SHARE * peak) {
+                val kept = keep?.contains(d.x + tx, d.y + ty) == true
+                if (!kept && AlphaUnblender.touches(t.alpha[i], d.gain) && edgeHere >= EDGE_SHARE * peak) {
                     filled[i] = true
                     mask[(d.y + ty) * out.width + d.x + tx] = true
                     filledCount++
@@ -90,6 +101,25 @@ class WatermarkEraser(private val detector: WatermarkDetector = WatermarkDetecto
             if (filledCount > 0) Inpainter.fill(out, mask)
         }
         return Removal(out, changed, filledCount, region, filled)
+    }
+
+    /**
+     * An erase that ran while the logo was still there may have carried some of its white into
+     * the [filled] pixels. Fills the ones on and right around the logo again, in place, now that
+     * their surroundings are clean. Does nothing when the erase did not reach the logo.
+     */
+    fun refill(image: RgbImage, d: Detection, filled: MarkedArea, filler: MaskFiller = Inpainter) {
+        val mask = BooleanArray(image.pixels.size)
+        var reached = false
+        val around = d.size / 4
+        for (y in max(0, d.y - around) until min(image.height, d.y + d.size + around)) {
+            for (x in max(0, d.x - around) until min(image.width, d.x + d.size + around)) {
+                if (!filled.contains(x, y)) continue
+                mask[y * image.width + x] = true
+                if (x in d.x until d.x + d.size && y in d.y until d.y + d.size) reached = true
+            }
+        }
+        if (reached) filler.fill(image, mask)
     }
 
     /** Fills the brushed [mask] with [filler]. Everything changed is an estimate. */

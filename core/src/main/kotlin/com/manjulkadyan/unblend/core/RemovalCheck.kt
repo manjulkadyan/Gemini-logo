@@ -34,7 +34,8 @@ object RemovalCheck {
     /** How far outside 0..255 a restored value may land before it counts as clipped. */
     private const val CLIP_MARGIN = 24f
 
-    fun assess(before: RgbImage, after: RgbImage, d: Detection): Report {
+    /** [keep] is the area the removal left alone, see [WatermarkEraser.remove]. */
+    fun assess(before: RgbImage, after: RgbImage, d: Detection, keep: MarkedArea? = null): Report {
         require(before.width == after.width && before.height == after.height) { "Size mismatch" }
         val w = before.width
         val size = d.size
@@ -52,7 +53,7 @@ object RemovalCheck {
         var clipped = 0
         for (ty in 0 until size) for (tx in 0 until size) {
             val al = alpha[ty * size + tx]
-            if (al <= 0f) continue
+            if (al <= 0f || keep?.contains(d.x + tx, d.y + ty) == true) continue
             changed++
             val p = before.pixels[(d.y + ty) * w + d.x + tx]
             val inv = 1f / (1f - min(al, OverlayMark.MAX_ALPHA))

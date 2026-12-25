@@ -933,8 +933,9 @@ private fun ComparePanel(vm: MainViewModel, item: Item, e: EditorState) {
         }
     }
     Spacer(Modifier.height(Space.m))
-    // Blurring faces first must not leave the mark without a way to remove it.
-    if (item.kind == Kind.IMAGE && item.markLeft) {
+    // Changing something else first must not leave the mark without a way to remove it.
+    if (item.markLeft) {
+        WorkingLine(item.kind == Kind.VIDEO, e)
         SecondaryButton(stringResource(R.string.remove_mark), vm::removeMark, Modifier.fillMaxWidth(), enabled = !e.working)
         Spacer(Modifier.height(Space.s))
     }

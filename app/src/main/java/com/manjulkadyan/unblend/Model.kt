@@ -6,6 +6,7 @@ import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkShape
 import com.manjulkadyan.unblend.core.ObjectSelection
 import com.manjulkadyan.unblend.core.Oval
+import com.manjulkadyan.unblend.core.MarkedArea
 import com.manjulkadyan.unblend.core.OverlayMark
 import com.manjulkadyan.unblend.core.PhotoData
 import com.manjulkadyan.unblend.core.Region
@@ -50,8 +51,14 @@ class Cleaned(
     val faces: List<Region> = emptyList(),
     /** What was done to every frame. Null for an image. */
     val fix: VideoFix? = null,
+    /** True when the mark that was found is among what was removed, not only something else. */
+    val markRemoved: Boolean = false,
 ) {
-    /** True when faces were blurred and no mark was removed yet. */
+    /** The pixels that were filled in an image, or in every frame of a video. */
+    val filledArea: MarkedArea?
+        get() = if (fix != null) fix.area else if (filled > 0) MarkedArea(region, filledMask) else null
+
+    /** True when faces were blurred and nothing else was changed. */
     val facesOnly: Boolean get() = faces.isNotEmpty() && changed == 0
 
     /** Everything that changed: the mark and the blurred faces. */
@@ -88,8 +95,11 @@ data class Item(
 ) {
     val detection: Detection? get() = (scan as? Scan.Found)?.detection
     val mark: OverlayMark? get() = (scan as? Scan.Found)?.mark
-    /** A known mark is still on this file, also when its faces are already blurred. */
-    val markLeft: Boolean get() = scan is Scan.Found && (cleaned == null || cleaned.facesOnly)
+    /** A known mark is still on this file. Erasing something else or blurring faces does not change that. */
+    val markLeft: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        val m = mark
+        m != null && cleaned?.markRemoved != true && cleaned?.filledArea?.let(m::isCoveredBy) != true
+    }
     val isJpeg: Boolean get() = mime == "image/jpeg"
 }
 
