@@ -28,11 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -77,6 +77,12 @@ fun SecondaryButton(
     )
 }
 
+/**
+ * Fades what is disabled. Unlike `alpha`, which adds nothing at 1, the layer is always there. When it
+ * came and went, a button that became enabled lost its background and border until the next redraw.
+ */
+private fun Modifier.dimmed(on: Boolean, to: Float = 0.4f): Modifier = graphicsLayer { alpha = if (on) to else 1f }
+
 @Composable
 private fun ButtonBase(
     text: String,
@@ -95,7 +101,7 @@ private fun ButtonBase(
             .background(bg)
             .then(if (border != null) Modifier.border(border, ControlShape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.4f)
+            .dimmed(!enabled)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -115,7 +121,7 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .heightIn(min = Size.button)
             .clip(ControlShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.4f)
+            .dimmed(!enabled)
             .padding(horizontal = Space.m),
         contentAlignment = Alignment.Center,
     ) {
@@ -147,7 +153,7 @@ fun UbIconButton(
         Icon(
             painterResource(icon), contentDescription = null,
             tint = if (toggled) c.onInk else tint,
-            modifier = Modifier.size(Size.icon).alpha(if (enabled) 1f else 0.35f),
+            modifier = Modifier.size(Size.icon).dimmed(!enabled, 0.35f),
         )
     }
 }
@@ -223,7 +229,7 @@ fun Segmented(
                     .height(40.dp)
                     .background(bg)
                     .clickable(enabled = enabled[i], role = Role.Tab) { onSelect(i) }
-                    .alpha(if (enabled[i]) 1f else 0.4f),
+                    .dimmed(!enabled[i]),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = Ub.type.label, color = if (on) c.onInk else c.ink)
