@@ -4,9 +4,13 @@ import android.graphics.Bitmap
 import android.net.Uri
 import com.manjulkadyan.unblend.core.Detection
 import com.manjulkadyan.unblend.core.MarkShape
+import com.manjulkadyan.unblend.core.ObjectSelection
+import com.manjulkadyan.unblend.core.Oval
 import com.manjulkadyan.unblend.core.OverlayMark
+import com.manjulkadyan.unblend.core.PhotoData
 import com.manjulkadyan.unblend.core.Region
 import com.manjulkadyan.unblend.core.Removal
+import com.manjulkadyan.unblend.core.TextBox
 import com.manjulkadyan.unblend.core.VideoFix
 import java.io.File
 
@@ -42,9 +46,24 @@ class Cleaned(
     val filled: Int,
     val region: Region,
     val filledMask: BooleanArray,
+    /** The area of each blurred face. Not counted in [changed] or [filled], which are about marks. */
+    val faces: List<Region> = emptyList(),
     /** What was done to every frame. Null for an image. */
     val fix: VideoFix? = null,
-)
+) {
+    /** True when faces were blurred and no mark was removed yet. */
+    val facesOnly: Boolean get() = faces.isNotEmpty() && changed == 0
+
+    /** Everything that changed: the mark and the blurred faces. */
+    val touched: Region
+        get() {
+            val all = if (region.width > 0) faces + region else faces
+            if (all.isEmpty()) return region
+            val x = all.minOf { it.x }
+            val y = all.minOf { it.y }
+            return Region(x, y, all.maxOf { it.right } - x, all.maxOf { it.bottom } - y)
+        }
+}
 
 data class Item(
     val id: Long,
@@ -62,11 +81,15 @@ data class Item(
     val savedUri: Uri? = null,
     /** Hints about how this copy was made, for the re-compression warning. */
     val source: SourceInfo = SourceInfo(),
+    /** Location and camera data inside the original file. Always empty for videos. */
+    val photo: PhotoData = PhotoData(),
     /** True when removal would have looked worse, so the original was kept. */
     val keptOriginal: Boolean = false,
 ) {
     val detection: Detection? get() = (scan as? Scan.Found)?.detection
     val mark: OverlayMark? get() = (scan as? Scan.Found)?.mark
+    /** A known mark is still on this file, also when its faces are already blurred. */
+    val markLeft: Boolean get() = scan is Scan.Found && (cleaned == null || cleaned.facesOnly)
     val isJpeg: Boolean get() = mime == "image/jpeg"
 }
 
@@ -93,16 +116,51 @@ sealed interface Screen {
     data object Home : Screen
     data object Queue : Screen
     data class Editor(val id: Long) : Screen
+    data class PhotoData(val id: Long) : Screen
     data object Progress : Screen
     data object Results : Screen
     data object Settings : Screen
 }
 
-enum class EditMode { AUTO, BRUSH }
+/** The sheet that offers to download an AI model, and shows the download. */
+data class ModelRequest(
+    val model: AiModel,
+    val state: State = State.ASK,
+    val progress: Float = 0f,
+    /** Mobile data or another connection that may cost money. */
+    val metered: Boolean = false,
+    /** The tool can also work without the model, with a simpler result. */
+    val hasQuick: Boolean = false,
+) {
+    enum class State { ASK, DOWNLOADING, FAILED, NO_SPACE }
+}
+
+/** An object picked by tapping. A tap can mean a part or the whole, so it has one or more [areas]. */
+class PickedObject(private val areas: List<ObjectSelection>, private val index: Int = 0) {
+    val area: ObjectSelection get() = areas[index]
+    val hasOthers: Boolean get() = areas.size > 1
+
+    fun next() = PickedObject(areas, (index + 1) % areas.size)
+    fun contains(x: Int, y: Int): Boolean = area.contains(x, y)
+}
+
+/** What the editor is doing. The [photoOnly] ones are not offered for a video. */
+enum class EditMode(val photoOnly: Boolean = false) { AUTO, BRUSH, OBJECT(true), TEXT(true), FACES(true) }
 enum class EditView { EDIT, COMPARE, CHANGES, PLAY }
 
 /** What a finger draws in brush mode. */
 enum class MarkTool { BOX, BRUSH, ERASER }
+
+/** The lines of text found in the version on screen, and which of them to remove. */
+sealed interface TextSearch {
+    data class Running(val downloading: Boolean = false) : TextSearch
+    data class Found(val boxes: List<TextBox>, val selected: Set<Int>) : TextSearch
+    /** [notReady]: the text models are not on the phone yet. */
+    data class Failed(val notReady: Boolean) : TextSearch
+}
+
+/** A face in the editor. Only the ones that are [on] get blurred. */
+data class FaceSpot(val oval: Oval, val on: Boolean = true, val drawn: Boolean = false)
 
 /** One step in the editor's undo history. Index 0 is always the original. */
 class Version(val image: Bitmap, val cleaned: Cleaned?)
@@ -121,12 +179,31 @@ data class EditorState(
     val undoneShapes: List<MarkShape> = emptyList(),
     val brushPx: Float = 32f,
     val markedPixels: Int = 0,
+    /** Objects picked by tapping, in the order they were tapped. */
+    val objects: List<PickedObject> = emptyList(),
+    /** Where the tap being looked at landed, in image pixels. */
+    val tap: Pair<Float, Float>? = null,
+    /** Null until the Text tool has looked at this version. */
+    val text: TextSearch? = null,
     val showMark: Boolean = true,
+    /** Faces in the current version, null until they are looked for. */
+    val faces: List<FaceSpot>? = null,
+    /** The face model is being downloaded, which happens once. */
+    val facesDownloading: Boolean = false,
+    /** The last look for faces failed, so an empty [faces] doesn't mean there are none. */
+    val facesFailed: Boolean = false,
     val working: Boolean = false,
     val progress: Float? = null,
+    /** Videos: time of the frame on show, in microseconds from the start. */
+    val frameTimeUs: Long = 0,
+    /** Videos: the marked thing moves, so find it in every frame before filling. */
+    val follow: Boolean = false,
+    /** True while a moving mark is being looked for, before the video is cleaned. */
+    val finding: Boolean = false,
 ) {
     val current: Version? get() = versions.getOrNull(index)
     val original: Version? get() = versions.firstOrNull()
+    val facesOn: Int get() = faces.orEmpty().count { it.on }
     /** Undo takes back drawn shapes first, then whole edits. */
     val canUndo: Boolean get() = (shapes.isNotEmpty() || index > 0) && !working
     val canRedo: Boolean get() = (undoneShapes.isNotEmpty() || index < versions.size - 1) && !working
@@ -145,7 +222,11 @@ data class BatchState(
 )
 
 /** What happens to a cleaned file when it leaves the app. */
-enum class Export { SAVE, SHARE, COPY }
+enum class Export {
+    SAVE, SHARE, COPY,
+    /** Saves the original picture as a new file, without its hidden data. */
+    SAVE_WITHOUT_DATA,
+}
 
 /**
  * Ready-to-post shapes, width to height. A centre crop is taken when saving. [PHONE]

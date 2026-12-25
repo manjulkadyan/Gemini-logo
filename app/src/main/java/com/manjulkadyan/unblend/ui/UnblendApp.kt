@@ -116,6 +116,7 @@ fun UnblendApp(vm: MainViewModel) {
             Screen.Home -> HomeScreen(vm, pick)
             Screen.Queue -> QueueScreen(vm, pick)
             is Screen.Editor -> EditorScreen(vm, s.id)
+            is Screen.PhotoData -> PhotoDataScreen(vm, s.id)
             Screen.Progress -> ProgressScreen(vm)
             Screen.Results -> ResultsScreen(vm)
             Screen.Settings -> SettingsScreen(vm)
@@ -126,6 +127,7 @@ fun UnblendApp(vm: MainViewModel) {
     vm.freeLimit?.let { FreeLimitSheet(vm, it) }
     if (vm.proSheet) ProSheet(vm)
     if (vm.confirmLeave) LeaveSheet(vm)
+    vm.modelRequest?.let { ModelSheet(vm, it) }
 }
 
 @Composable

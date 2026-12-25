@@ -56,7 +56,7 @@ fun ProgressScreen(vm: MainViewModel) {
                         Text(middleEllipsis(item.name), style = Ub.type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Clip)
                         Spacer(Modifier.height(Space.xs))
                         when {
-                            item.cleaned != null || item.id in b.kept -> ItemStatus(item)
+                            item.cleaned?.facesOnly == false || item.id in b.kept -> ItemStatus(item)
                             item.scan is Scan.NotFound -> ItemStatus(item, skippedText = true)
                             item.id == b.current -> {
                                 StatusLine(R.drawable.ic_find, stringResource(R.string.status_removing), c.ink)
@@ -99,9 +99,11 @@ fun ResultsScreen(vm: MainViewModel) {
     val c = Ub.colors
     val items = vm.items.filter { it.scan !is Scan.CantOpen }
     val cleaned = items.filter { it.cleaned != null }
-    val exact = cleaned.count { it.cleaned!!.method == Removal.Method.EXACT }
-    val partly = cleaned.count { it.cleaned!!.method == Removal.Method.PARTLY_ESTIMATED }
-    val estimated = cleaned.count { it.cleaned!!.method == Removal.Method.ESTIMATED }
+    val removed = cleaned.filterNot { it.cleaned!!.facesOnly }
+    val blurred = cleaned.size - removed.size
+    val exact = removed.count { it.cleaned!!.method == Removal.Method.EXACT }
+    val partly = removed.count { it.cleaned!!.method == Removal.Method.PARTLY_ESTIMATED }
+    val estimated = removed.count { it.cleaned!!.method == Removal.Method.ESTIMATED }
     Column(Modifier.fillMaxSize().background(c.ground)) {
         AppBar(
             title = stringResource(R.string.results),
@@ -111,8 +113,8 @@ fun ResultsScreen(vm: MainViewModel) {
             item {
                 Column(Modifier.padding(horizontal = Space.xl, vertical = Space.xl)) {
                     Text(
-                        if (cleaned.isEmpty()) stringResource(R.string.results_none)
-                        else pluralStringResource(R.plurals.marks_removed, cleaned.size, cleaned.size),
+                        if (removed.isEmpty()) stringResource(R.string.results_none)
+                        else pluralStringResource(R.plurals.marks_removed, removed.size, removed.size),
                         style = Ub.type.titleLg, color = c.ink,
                     )
                     Spacer(Modifier.height(Space.s))
@@ -120,6 +122,7 @@ fun ResultsScreen(vm: MainViewModel) {
                         if (exact > 0) add(stringResource(R.string.results_exactly, exact))
                         if (partly > 0) add(stringResource(R.string.results_partly, partly))
                         if (estimated > 0) add(stringResource(R.string.results_estimated, estimated))
+                        if (blurred > 0) add(stringResource(R.string.results_faces, blurred))
                     }
                     val lead = if (parts.isEmpty()) "" else parts.joinToString(", ").capitalised() + ". "
                     Text(lead + stringResource(R.string.results_tail), style = Ub.type.body, color = c.inkMuted)

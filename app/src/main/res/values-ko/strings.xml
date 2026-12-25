@@ -68,6 +68,8 @@
     <string name="place_bottom">아래쪽</string>
     <string name="place_bottom_right">오른쪽 아래</string>
     <string name="mode_auto">자동</string>
+    <string name="mode_object">개체</string>
+    <string name="mode_text">텍스트</string>
     <string name="mark_found_at">AI 마크 발견, %1$s</string>
     <string name="no_mark_found">알려진 AI 마크 없음</string>
     <string name="match_original">원래 위치에서 %1$d × %1$d px 크기의 Gemini 템플릿과 일치합니다. 블렌딩을 되돌려 이 픽셀을 정확히 복원할 수 있습니다.</string>
@@ -93,6 +95,15 @@
     <string name="brush_hint">마크 위를 칠하세요.</string>
     <string name="eraser_hint">잘못 표시한 부분을 문질러 지우세요.</string>
     <string name="every_frame_hint">모든 프레임에서 이 영역을 채웁니다.</string>
+    <string name="finding_mark">마크 찾는 중, %d%%</string>
+    <string name="frame_to_mark">표시할 프레임</string>
+    <string name="mark_moves">마크가 움직임</string>
+    <string name="follow_hint">Unblend가 다른 모든 프레임에서 마크를 찾아 그 자리를 채웁니다.</string>
+    <string name="follow_failed">이 마크를 따라갈 수 없어 아무것도 바꾸지 않았습니다. 마크가 또렷한 프레임을 고르고 마크에 가깝게 표시해 보세요.</string>
+    <string name="followed_one">영상의 %1$d%%에서 마크를 찾음</string>
+    <string name="followed_places">영상의 %1$d%%, %2$d곳에서 마크를 찾음</string>
+    <string name="followed_gaps">회색 부분은 그대로 두었습니다. 그 부분에 마크가 보이면 해당 프레임을 골라 다시 표시하세요.</string>
+    <string name="removed_video_followed_body">마크를 따라가며 주변을 바탕으로 채웠습니다. 복잡한 배경에서는 흐릿해 보일 수 있습니다. 저장하기 전에 재생해 보세요.</string>
     <string name="marked_pixels">표시됨: %1$s px</string>
     <string name="fill_marked_area">표시한 영역 채우기</string>
     <string name="marked_everything">화면 전체가 표시되어 있습니다. 주변을 바탕으로 채울 수 있도록 일부를 남겨 두세요.</string>
@@ -105,6 +116,34 @@
     <string name="brush_size">브러시 크기</string>
     <string name="brush_px">%d px</string>
     <string name="clear">지우기</string>
+    <string name="object_hint">지울 개체를 탭하세요.</string>
+    <string name="object_hint_more">더 탭해 추가하거나, 선택한 개체를 다시 탭해 빼세요. 범위가 맞지 않으면 영역을 바꾸세요.</string>
+    <string name="object_finding">개체 찾는 중…</string>
+    <string name="object_not_found">뚜렷한 개체를 찾지 못했습니다. 가운데를 탭하거나 직접 표시하세요.</string>
+    <string name="object_next_area">영역 바꾸기</string>
+    <string name="object_selection">개체 선택</string>
+    <string name="objects_title">개체 선택을 받을까요?</string>
+    <string name="objects_body">개체 선택은 탭한 대상을 찾아 줍니다. 처음 한 번 %1$s를 다운로드해야 합니다. 그 뒤에는 오프라인으로 작동하며 사진은 이 휴대전화에만 남습니다.</string>
+    <string name="object_failed">이 휴대전화에서 개체를 찾을 수 없습니다. 직접 표시하세요.</string>
+    <plurals name="objects_selected">
+        <item quantity="other">개체 %d개 선택됨</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="other">개체 지우기</item>
+    </plurals>
+    <string name="text_searching">텍스트를 찾는 중</string>
+    <string name="text_downloading">Google Play에서 텍스트 찾기 도구를 받는 중입니다. 한 번만 받으면 됩니다.</string>
+    <string name="text_not_ready">텍스트 찾기 도구가 아직 이 휴대전화에 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.</string>
+    <string name="text_failed">이 이미지에서 텍스트를 찾지 못했습니다. 다시 시도하세요.</string>
+    <string name="text_none">텍스트 없음</string>
+    <string name="text_none_body">텍스트가 보이면 브러시로 그 위를 칠하세요.</string>
+    <plurals name="text_selected">
+        <item quantity="other">텍스트 %2$d줄 중 %1$d줄 선택됨</item>
+    </plurals>
+    <string name="text_hint">이미지에서 줄을 탭해 남기거나 지울 수 있습니다.</string>
+    <string name="text_select_none">모두 해제</string>
+    <string name="text_select_all">모두 선택</string>
+    <string name="text_remove">텍스트 지우기</string>
     <string name="working">처리 중</string>
     <string name="removing_video">지우는 중, %d%%</string>
     <string name="before">전</string>
@@ -289,4 +328,77 @@
     <string name="leave_body">저장하지 않은 정리된 사본은 이 목록에서 삭제됩니다. 원본은 갤러리에 그대로 있습니다.</string>
     <string name="leave">나가기</string>
     <string name="leave_stay">머무르기</string>
+    <!-- Face blur -->
+    <string name="mode_faces">얼굴</string>
+    <string name="faces_looking">얼굴 찾는 중</string>
+    <plurals name="faces_found">
+        <item quantity="other">얼굴 %d개 찾음</item>
+    </plurals>
+    <string name="faces_none">얼굴을 찾지 못함</string>
+    <string name="faces_none_body">흐리게 할 얼굴 위에 한 손가락으로 타원을 그리세요.</string>
+    <string name="faces_hint">빨간색 얼굴이 흐려집니다. 제외하려면 얼굴을 탭하고, 빠진 얼굴에는 타원을 그리세요.</string>
+    <string name="faces_downloading">얼굴 찾기 도구 다운로드 중, 한 번만 필요</string>
+    <string name="faces_not_checked">얼굴을 찾을 수 없음</string>
+    <string name="faces_failed">얼굴을 찾을 수 없습니다. 처음 한 번은 인터넷 연결이 필요합니다. 얼굴 위에 직접 타원을 그릴 수도 있습니다.</string>
+    <string name="faces_select_all">모두 선택</string>
+    <string name="faces_select_none">선택 해제</string>
+    <string name="blur_faces_none">얼굴 흐리게</string>
+    <plurals name="blur_faces">
+        <item quantity="other">얼굴 %d개 흐리게</item>
+    </plurals>
+    <string name="blur_failed">얼굴을 흐리게 할 수 없습니다. 다시 시도하세요.</string>
+    <plurals name="faces_blurred">
+        <item quantity="other">얼굴 %d개를 흐리게 했습니다</item>
+    </plurals>
+    <string name="faces_blurred_body">저장한 사본의 흐림은 되돌릴 수 없습니다. 갤러리의 원본에는 얼굴이 그대로 보입니다.</string>
+    <string name="status_faces_blurred">얼굴 흐리게 처리함</string>
+    <string name="results_faces">%d개 얼굴만 흐리게</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">AI 채우기를 받을까요?</string>
+    <string name="ai_fill_body">AI 채우기는 지운 부분 뒤의 모습을 다시 그립니다. 처음 한 번 %1$s를 다운로드해야 합니다. 그 뒤에는 오프라인으로 작동하며 사진은 이 휴대전화에만 남습니다.</string>
+    <string name="model_metered">모바일 데이터를 사용 중이므로 요금이 부과될 수 있습니다.</string>
+    <string name="model_failed">다운로드가 중단되었습니다. 연결을 확인하고 다시 시도하세요. 중단된 지점부터 이어집니다.</string>
+    <string name="model_no_space">저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.</string>
+    <string name="model_downloading">다운로드 중, %1$d%%</string>
+    <string name="model_stop">중지</string>
+    <string name="model_download">%1$s 다운로드</string>
+    <string name="model_retry">다시 시도</string>
+    <string name="quick_fill">빠른 채우기 사용</string>
+    <string name="quick_fill_detail">빠른 채우기는 주변 색을 퍼뜨립니다. 다운로드가 필요 없지만 세부가 흐려집니다.</string>
+    <string name="ai_models">AI 도구</string>
+    <string name="ai_fill">AI 채우기</string>
+    <string name="model_not_downloaded">다운로드되지 않음. 탭하여 받기, %1$s.</string>
+    <string name="model_delete">AI 다운로드 삭제</string>
+    <string name="model_delete_detail">%1$s를 확보합니다. 다시 다운로드할 수 있습니다.</string>
+
+    <!-- Hidden photo data -->
+    <string name="hidden_data">숨은 정보</string>
+    <string name="see_hidden_data">보기</string>
+    <string name="holds_location_camera">이 사진에는 위치와 카메라 정보가 들어 있습니다</string>
+    <string name="holds_location">이 사진에는 위치 정보가 들어 있습니다</string>
+    <string name="holds_camera">이 사진에는 카메라 정보가 들어 있습니다</string>
+    <string name="holds_other">이 사진에는 숨은 정보가 들어 있습니다</string>
+    <string name="hidden_data_intro">%1$s에는 그림에 보이지 않는 정보가 들어 있습니다. 원본 파일을 받은 사람은 누구나 읽을 수 있습니다.</string>
+    <string name="hidden_data_none">위치나 카메라 정보가 없습니다</string>
+    <string name="hidden_data_none_body">이 파일에서 위치, 카메라 정보, 날짜, 작성자를 찾아보았지만 없었습니다.</string>
+    <string name="hidden_data_copy_note">Unblend에서 저장하거나 공유한 사본은 이 정보가 없는 새 파일입니다. 콘텐츠 자격 증명도 유지되지 않습니다. 원본은 그대로 남으며 이 정보도 계속 들어 있습니다.</string>
+    <string name="save_without_data">이 정보 없이 저장</string>
+    <string name="data_location">위치</string>
+    <string name="data_taken">촬영 날짜</string>
+    <string name="data_camera">카메라</string>
+    <string name="data_lens">렌즈</string>
+    <string name="data_settings">카메라 설정</string>
+    <string name="data_serial">카메라 일련번호</string>
+    <string name="data_author">작성자</string>
+    <string name="data_software">소프트웨어</string>
+    <string name="data_description">설명</string>
+    <string name="location_hidden">이 사진에는 위치가 들어 있지만 Android가 Unblend에 숨겼습니다.</string>
+    <string name="location_pick_again">위치를 보려면 다시 선택</string>
+    <string name="location_other_photo">다른 사진입니다. 위치를 보려면 같은 사진을 선택하세요.</string>
+    <string name="location_not_shared">위치가 공유되지 않았습니다. 선택 도구에서 위치를 켜고 사진을 다시 선택하세요.</string>
+    <string name="left_out_location_camera">저장된 사본에는 위치와 카메라 정보가 들어가지 않습니다</string>
+    <string name="left_out_location">저장된 사본에는 위치 정보가 들어가지 않습니다</string>
+    <string name="left_out_camera">저장된 사본에는 카메라 정보가 들어가지 않습니다</string>
+    <string name="left_out_other">저장된 사본에는 숨은 정보가 들어가지 않습니다</string>
 </resources>

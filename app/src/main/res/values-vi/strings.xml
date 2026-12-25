@@ -68,6 +68,8 @@
     <string name="place_bottom">dưới cùng</string>
     <string name="place_bottom_right">dưới cùng bên phải</string>
     <string name="mode_auto">Tự động</string>
+    <string name="mode_object">Vật thể</string>
+    <string name="mode_text">Chữ</string>
     <string name="mark_found_at">Đã tìm thấy dấu AI, %1$s</string>
     <string name="no_mark_found">Không tìm thấy dấu AI đã biết</string>
     <string name="match_original">Khớp với mẫu Gemini ở kích thước %1$d × %1$d px, tại vị trí gốc. Unblend có thể đảo ngược phép hòa trộn và khôi phục chính xác các điểm ảnh này.</string>
@@ -93,6 +95,15 @@
     <string name="brush_hint">Tô lên dấu.</string>
     <string name="eraser_hint">Tẩy phần bạn đánh dấu nhầm.</string>
     <string name="every_frame_hint">Unblend lấp vùng này trong mọi khung hình.</string>
+    <string name="finding_mark">Đang tìm dấu, %d%%</string>
+    <string name="frame_to_mark">Khung hình để đánh dấu</string>
+    <string name="mark_moves">Dấu di chuyển</string>
+    <string name="follow_hint">Unblend tìm dấu trong mọi khung hình khác và lấp tại đó.</string>
+    <string name="follow_failed">Unblend không theo được dấu này nên không thay đổi gì. Hãy chọn khung hình thấy rõ dấu và vẽ khung sát dấu.</string>
+    <string name="followed_one">Tìm thấy dấu trong %1$d%% video</string>
+    <string name="followed_places">Tìm thấy dấu trong %1$d%% video, tại %2$d vị trí</string>
+    <string name="followed_gaps">Phần màu xám được giữ nguyên. Nếu dấu xuất hiện ở đó, hãy chọn một khung hình trong phần đó và đánh dấu lại.</string>
+    <string name="removed_video_followed_body">Dấu đã được theo dõi và lấp từ xung quanh, nên có thể hơi mờ trên nền phức tạp. Hãy phát thử trước khi lưu.</string>
     <string name="marked_pixels">Đã đánh dấu: %1$s px</string>
     <string name="fill_marked_area">Lấp vùng đã đánh dấu</string>
     <string name="marked_everything">Toàn bộ hình đã được đánh dấu. Hãy chừa lại một phần để Unblend có chỗ lấy màu lấp vào.</string>
@@ -105,6 +116,34 @@
     <string name="brush_size">Cỡ cọ</string>
     <string name="brush_px">%d px</string>
     <string name="clear">Xóa</string>
+    <string name="object_hint">Chạm vào vật thể để chọn.</string>
+    <string name="object_hint_more">Chạm thêm để chọn tiếp, chạm lại để bỏ ra. Vùng chọn chưa đúng? Hãy đổi vùng chọn.</string>
+    <string name="object_finding">Đang tìm vật thể…</string>
+    <string name="object_not_found">Không thấy vật thể rõ ràng ở đó. Hãy chạm vào giữa vật, hoặc đánh dấu thủ công.</string>
+    <string name="object_next_area">Đổi vùng chọn</string>
+    <string name="object_selection">Chọn vật thể</string>
+    <string name="objects_title">Tải tính năng chọn vật thể?</string>
+    <string name="objects_body">Tính năng này tìm vật thể bạn chạm vào. Bạn cần tải %1$s một lần. Sau đó tính năng này hoạt động ngoại tuyến và ảnh vẫn ở trên điện thoại này.</string>
+    <string name="object_failed">Không tìm được vật thể trên điện thoại này. Hãy đánh dấu thủ công.</string>
+    <plurals name="objects_selected">
+        <item quantity="other">Đã chọn %d vật thể</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="other">Xóa vật thể</item>
+    </plurals>
+    <string name="text_searching">Đang tìm chữ</string>
+    <string name="text_downloading">Đang tải công cụ tìm chữ từ Google Play. Chỉ cần tải một lần.</string>
+    <string name="text_not_ready">Điện thoại này chưa có công cụ tìm chữ. Hãy kết nối internet rồi thử lại.</string>
+    <string name="text_failed">Unblend không tìm được chữ trong ảnh này. Hãy thử lại.</string>
+    <string name="text_none">Không tìm thấy chữ</string>
+    <string name="text_none_body">Nếu bạn thấy chữ, hãy dùng cọ tô lên.</string>
+    <plurals name="text_selected">
+        <item quantity="other">Đã chọn %1$d trên %2$d dòng chữ</item>
+    </plurals>
+    <string name="text_hint">Chạm vào một dòng trong ảnh để giữ lại hoặc xóa.</string>
+    <string name="text_select_none">Bỏ chọn tất cả</string>
+    <string name="text_select_all">Chọn tất cả</string>
+    <string name="text_remove">Xóa chữ</string>
     <string name="working">Đang xử lý</string>
     <string name="removing_video">Đang xóa, %d%%</string>
     <string name="before">Trước</string>
@@ -289,4 +328,77 @@
     <string name="leave_body">Các bản sao đã xóa dấu mà bạn chưa lưu sẽ bị xóa khỏi danh sách này. Ảnh gốc vẫn ở trong thư viện.</string>
     <string name="leave">Rời đi</string>
     <string name="leave_stay">Ở lại</string>
+    <!-- Face blur -->
+    <string name="mode_faces">Khuôn mặt</string>
+    <string name="faces_looking">Đang tìm khuôn mặt</string>
+    <plurals name="faces_found">
+        <item quantity="other">Đã tìm thấy %d khuôn mặt</item>
+    </plurals>
+    <string name="faces_none">Không tìm thấy khuôn mặt</string>
+    <string name="faces_none_body">Dùng một ngón tay vẽ hình bầu dục lên khuôn mặt để làm mờ.</string>
+    <string name="faces_hint">Khuôn mặt màu đỏ sẽ được làm mờ. Chạm vào khuôn mặt để bỏ qua, hoặc vẽ hình bầu dục lên khuôn mặt bị sót.</string>
+    <string name="faces_downloading">Đang tải công cụ tìm khuôn mặt, chỉ một lần</string>
+    <string name="faces_not_checked">Không tìm được khuôn mặt</string>
+    <string name="faces_failed">Unblend không tìm được khuôn mặt. Lần đầu cần có kết nối mạng. Bạn vẫn có thể tự vẽ hình bầu dục lên chúng.</string>
+    <string name="faces_select_all">Chọn tất cả</string>
+    <string name="faces_select_none">Bỏ chọn</string>
+    <string name="blur_faces_none">Làm mờ khuôn mặt</string>
+    <plurals name="blur_faces">
+        <item quantity="other">Làm mờ %d khuôn mặt</item>
+    </plurals>
+    <string name="blur_failed">Unblend không làm mờ được khuôn mặt. Hãy thử lại.</string>
+    <plurals name="faces_blurred">
+        <item quantity="other">Đã làm mờ %d khuôn mặt</item>
+    </plurals>
+    <string name="faces_blurred_body">Không thể gỡ phần làm mờ trong bản sao đã lưu. Ảnh gốc trong thư viện vẫn hiện rõ khuôn mặt.</string>
+    <string name="status_faces_blurred">Đã làm mờ khuôn mặt</string>
+    <string name="results_faces">%d chỉ làm mờ khuôn mặt</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">Tải AI lấp nền?</string>
+    <string name="ai_fill_body">AI lấp nền vẽ lại những gì ở phía sau vùng đã xóa. Bạn cần tải %1$s một lần. Sau đó tính năng này hoạt động ngoại tuyến và ảnh vẫn ở trên điện thoại này.</string>
+    <string name="model_metered">Bạn đang dùng dữ liệu di động nên có thể bị tính phí.</string>
+    <string name="model_failed">Quá trình tải đã dừng. Hãy kiểm tra kết nối rồi thử lại. Quá trình sẽ tiếp tục từ chỗ đã dừng.</string>
+    <string name="model_no_space">Điện thoại không đủ dung lượng trống. Hãy giải phóng bớt rồi thử lại.</string>
+    <string name="model_downloading">Đang tải, %1$d%%</string>
+    <string name="model_stop">Dừng</string>
+    <string name="model_download">Tải %1$s</string>
+    <string name="model_retry">Thử lại</string>
+    <string name="quick_fill">Dùng lấp nhanh</string>
+    <string name="quick_fill_detail">Lấp nhanh loang màu xung quanh. Không cần tải nhưng làm mờ chi tiết.</string>
+    <string name="ai_models">Công cụ AI</string>
+    <string name="ai_fill">AI lấp nền</string>
+    <string name="model_not_downloaded">Chưa tải. Nhấn để tải, %1$s.</string>
+    <string name="model_delete">Xóa dữ liệu AI đã tải</string>
+    <string name="model_delete_detail">Giải phóng %1$s. Bạn có thể tải lại.</string>
+
+    <!-- Hidden photo data -->
+    <string name="hidden_data">Dữ liệu ẩn</string>
+    <string name="see_hidden_data">Xem</string>
+    <string name="holds_location_camera">Ảnh này chứa vị trí và dữ liệu máy ảnh</string>
+    <string name="holds_location">Ảnh này chứa vị trí chụp</string>
+    <string name="holds_camera">Ảnh này chứa dữ liệu máy ảnh</string>
+    <string name="holds_other">Ảnh này chứa dữ liệu ẩn</string>
+    <string name="hidden_data_intro">%1$s chứa dữ liệu không nhìn thấy được trong ảnh. Bất kỳ ai nhận tệp gốc đều có thể đọc.</string>
+    <string name="hidden_data_none">Không tìm thấy vị trí hay dữ liệu máy ảnh</string>
+    <string name="hidden_data_none_body">Unblend đã tìm vị trí, thông tin máy ảnh, ngày và tác giả trong tệp này nhưng không thấy.</string>
+    <string name="hidden_data_copy_note">Bản sao bạn lưu hoặc chia sẻ từ Unblend là tệp mới, không có dữ liệu này. Bản sao cũng không giữ Thông tin xác thực nội dung. Ảnh gốc vẫn giữ nguyên và vẫn còn dữ liệu này.</string>
+    <string name="save_without_data">Lưu không kèm dữ liệu này</string>
+    <string name="data_location">Vị trí</string>
+    <string name="data_taken">Ngày chụp</string>
+    <string name="data_camera">Máy ảnh</string>
+    <string name="data_lens">Ống kính</string>
+    <string name="data_settings">Thông số chụp</string>
+    <string name="data_serial">Số sê-ri máy ảnh</string>
+    <string name="data_author">Tác giả</string>
+    <string name="data_software">Phần mềm</string>
+    <string name="data_description">Mô tả</string>
+    <string name="location_hidden">Ảnh này có vị trí nhưng Android đã ẩn khỏi Unblend.</string>
+    <string name="location_pick_again">Chọn lại ảnh để xem vị trí</string>
+    <string name="location_other_photo">Đó là ảnh khác. Hãy chọn đúng ảnh này để xem vị trí.</string>
+    <string name="location_not_shared">Vị trí chưa được chia sẻ. Hãy bật vị trí trong trình chọn rồi chọn lại ảnh.</string>
+    <string name="left_out_location_camera">Bản sao đã lưu không có vị trí và dữ liệu máy ảnh</string>
+    <string name="left_out_location">Bản sao đã lưu không có vị trí</string>
+    <string name="left_out_camera">Bản sao đã lưu không có dữ liệu máy ảnh</string>
+    <string name="left_out_other">Bản sao đã lưu không có dữ liệu ẩn</string>
 </resources>

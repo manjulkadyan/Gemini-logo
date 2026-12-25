@@ -89,10 +89,30 @@ dependencies {
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
+    // Reads the location and camera data in JPEG, PNG, WebP and HEIC photos.
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Face detection for the face blur. Google Play services downloads and keeps the model, so it
+    // adds under 1 MB here. The bundled com.google.mlkit:face-detection adds about 7 MB.
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
+    implementation("com.google.android.gms:play-services-base:18.5.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+
+    // Runs AI models on the phone with the LiteRT copy in Google Play services, which keeps the
+    // app small. Do not add com.google.ai.edge.litert:litert next to it.
+    implementation("com.google.android.gms:play-services-litert:17.0.0")
+
+    // Finds text in photos, on the phone. Google Play services holds the models (about 4 MB a
+    // script), so each line here adds only a few hundred KB.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.2")
 
     // Google Play's in-app review prompt.
     implementation("com.google.android.play:review-ktx:2.0.2")

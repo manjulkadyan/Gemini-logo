@@ -72,6 +72,8 @@
     <string name="place_bottom">नीचे</string>
     <string name="place_bottom_right">नीचे दाएं</string>
     <string name="mode_auto">ऑटो</string>
+    <string name="mode_object">चीज़</string>
+    <string name="mode_text">टेक्स्ट</string>
     <string name="mark_found_at">AI निशान मिला, %1$s</string>
     <string name="no_mark_found">कोई जाना-पहचाना AI निशान नहीं मिला</string>
     <string name="match_original">Gemini टेम्पलेट %1$d × %1$d px पर, अपनी असली जगह पर मिला। Unblend ब्लेंड को उलटकर इन पिक्सल को बिल्कुल सही वापस ला सकता है।</string>
@@ -97,6 +99,15 @@
     <string name="brush_hint">निशान पर रंग भरें।</string>
     <string name="eraser_hint">जो हिस्सा गलती से चुना गया, उसे मिटाएं।</string>
     <string name="every_frame_hint">Unblend यह हिस्सा हर फ़्रेम में भरता है।</string>
+    <string name="finding_mark">निशान ढूंढा जा रहा है, %d%%</string>
+    <string name="frame_to_mark">किस फ़्रेम पर चुनना है</string>
+    <string name="mark_moves">निशान हिलता है</string>
+    <string name="follow_hint">Unblend इसे बाकी हर फ़्रेम में ढूंढकर वहीं भरता है।</string>
+    <string name="follow_failed">Unblend इस निशान का पीछा नहीं कर सका, इसलिए कुछ नहीं बदला। ऐसा फ़्रेम चुनें जिसमें निशान साफ़ दिखे और बॉक्स उसके पास रखें।</string>
+    <string name="followed_one">वीडियो के %1$d%% हिस्से में निशान मिला</string>
+    <string name="followed_places">वीडियो के %1$d%% हिस्से में, %2$d जगहों पर निशान मिला</string>
+    <string name="followed_gaps">स्लेटी हिस्से नहीं बदले गए। अगर वहां निशान दिखे, तो उस हिस्से का फ़्रेम चुनकर फिर से निशान चुनें।</string>
+    <string name="removed_video_followed_body">निशान का पीछा करके उसे आसपास से भरा गया, इसलिए भरे-भरे बैकग्राउंड पर वह धुंधला दिख सकता है। सेव करने से पहले वीडियो चलाकर देखें।</string>
     <string name="marked_pixels">चुना गया: %1$s px</string>
     <string name="fill_marked_area">चुना हिस्सा भरें</string>
     <string name="marked_everything">पूरी तस्वीर चुनी हुई है। कुछ हिस्सा छोड़ दें, ताकि Unblend उससे भर सके।</string>
@@ -109,6 +120,37 @@
     <string name="brush_size">ब्रश का साइज़</string>
     <string name="brush_px">%d px</string>
     <string name="clear">साफ़ करें</string>
+    <string name="object_hint">किसी चीज़ को चुनने के लिए उस पर टैप करें।</string>
+    <string name="object_hint_more">और जोड़ने के लिए टैप करें, हटाने के लिए चुनी हुई चीज़ पर फिर टैप करें। ज़्यादा या कम चुना गया? हिस्सा बदलें।</string>
+    <string name="object_finding">चीज़ ढूंढी जा रही है…</string>
+    <string name="object_not_found">वहां कोई साफ़ चीज़ नहीं मिली। उसके बीच में टैप करें, या हाथ से निशान लगाएं।</string>
+    <string name="object_next_area">हिस्सा बदलें</string>
+    <string name="object_selection">चीज़ चुनना</string>
+    <string name="objects_title">चीज़ चुनने की सुविधा डाउनलोड करें?</string>
+    <string name="objects_body">यह सुविधा उस चीज़ को ढूंढती है जिस पर आप टैप करते हैं। इसके लिए एक बार %1$s डाउनलोड करना होगा। उसके बाद यह ऑफ़लाइन चलती है और आपकी फ़ोटो इसी फ़ोन पर रहती हैं।</string>
+    <string name="object_failed">इस फ़ोन पर चीज़ें नहीं ढूंढी जा सकीं। हाथ से निशान लगाएं।</string>
+    <plurals name="objects_selected">
+        <item quantity="one">%d चीज़ चुनी गई</item>
+        <item quantity="other">%d चीज़ें चुनी गईं</item>
+    </plurals>
+    <plurals name="erase_objects">
+        <item quantity="one">चीज़ मिटाएं</item>
+        <item quantity="other">चीज़ें मिटाएं</item>
+    </plurals>
+    <string name="text_searching">टेक्स्ट ढूंढा जा रहा है</string>
+    <string name="text_downloading">Google Play से टेक्स्ट फ़ाइंडर लाया जा रहा है। यह सिर्फ़ एक बार होता है।</string>
+    <string name="text_not_ready">टेक्स्ट फ़ाइंडर अभी इस फ़ोन पर नहीं है। इंटरनेट से कनेक्ट करके फिर कोशिश करें।</string>
+    <string name="text_failed">Unblend इस इमेज में टेक्स्ट नहीं ढूंढ पाया। फिर कोशिश करें।</string>
+    <string name="text_none">कोई टेक्स्ट नहीं मिला</string>
+    <string name="text_none_body">अगर आपको टेक्स्ट दिखता है, तो उस पर ब्रश करें।</string>
+    <plurals name="text_selected">
+        <item quantity="one">टेक्स्ट की %2$d में से %1$d लाइन चुनी गई</item>
+        <item quantity="other">टेक्स्ट की %2$d में से %1$d लाइनें चुनी गईं</item>
+    </plurals>
+    <string name="text_hint">किसी लाइन को रखने या हटाने के लिए इमेज में उस पर टैप करें।</string>
+    <string name="text_select_none">कोई न चुनें</string>
+    <string name="text_select_all">सभी चुनें</string>
+    <string name="text_remove">टेक्स्ट हटाएं</string>
     <string name="working">काम हो रहा है</string>
     <string name="removing_video">हटाया जा रहा है, %d%%</string>
     <string name="before">पहले</string>
@@ -302,4 +344,80 @@
     <string name="leave_body">जो साफ़ की गई कॉपी सेव नहीं हुई हैं, वे इस सूची से हट जाएंगी। आपकी मूल फ़ाइलें गैलरी में रहेंगी।</string>
     <string name="leave">बाहर जाएं</string>
     <string name="leave_stay">यहीं रहें</string>
+    <!-- Face blur -->
+    <string name="mode_faces">चेहरे</string>
+    <string name="faces_looking">चेहरे ढूंढे जा रहे हैं</string>
+    <plurals name="faces_found">
+        <item quantity="one">%d चेहरा मिला</item>
+        <item quantity="other">%d चेहरे मिले</item>
+    </plurals>
+    <string name="faces_none">कोई चेहरा नहीं मिला</string>
+    <string name="faces_none_body">किसी चेहरे को धुंधला करने के लिए उस पर एक उंगली से घेरा बनाएं।</string>
+    <string name="faces_hint">लाल चेहरे धुंधले होंगे। किसी चेहरे को छोड़ने के लिए उस पर टैप करें, या छूटे हुए चेहरे पर घेरा बनाएं।</string>
+    <string name="faces_downloading">फ़ेस फ़ाइंडर डाउनलोड हो रहा है, सिर्फ़ एक बार</string>
+    <string name="faces_not_checked">चेहरे नहीं ढूंढे जा सके</string>
+    <string name="faces_failed">Unblend चेहरे नहीं ढूंढ सका। पहली बार इंटरनेट चाहिए। आप फिर भी उन पर घेरा बना सकते हैं।</string>
+    <string name="faces_select_all">सभी चुनें</string>
+    <string name="faces_select_none">कोई न चुनें</string>
+    <string name="blur_faces_none">चेहरे धुंधले करें</string>
+    <plurals name="blur_faces">
+        <item quantity="one">%d चेहरा धुंधला करें</item>
+        <item quantity="other">%d चेहरे धुंधले करें</item>
+    </plurals>
+    <string name="blur_failed">Unblend चेहरे धुंधले नहीं कर सका। फिर से कोशिश करें।</string>
+    <plurals name="faces_blurred">
+        <item quantity="one">%d चेहरा धुंधला किया</item>
+        <item quantity="other">%d चेहरे धुंधले किए</item>
+    </plurals>
+    <string name="faces_blurred_body">सेव की गई कॉपी में धुंधलापन हटाया नहीं जा सकता। गैलरी की मूल इमेज में चेहरे अब भी दिखते हैं।</string>
+    <string name="status_faces_blurred">चेहरे धुंधले किए</string>
+    <string name="results_faces">%d में सिर्फ़ चेहरे धुंधले</string>
+
+    <!-- AI model downloads -->
+    <string name="ai_fill_title">AI फ़िल डाउनलोड करें?</string>
+    <string name="ai_fill_body">AI फ़िल उस जगह के पीछे जो था उसे फिर से बनाता है। इसके लिए एक बार %1$s डाउनलोड करना होगा। उसके बाद यह ऑफ़लाइन चलता है और आपकी फ़ोटो इसी फ़ोन पर रहती हैं।</string>
+    <string name="model_metered">आप मोबाइल डेटा पर हैं, इसलिए इसका शुल्क लग सकता है।</string>
+    <string name="model_failed">डाउनलोड रुक गया। कनेक्शन जांचें और फिर कोशिश करें। यह वहीं से जारी रहेगा जहां रुका था।</string>
+    <string name="model_no_space">फ़ोन में जगह कम है। कुछ जगह खाली करें और फिर कोशिश करें।</string>
+    <string name="model_downloading">डाउनलोड हो रहा है, %1$d%%</string>
+    <string name="model_stop">रोकें</string>
+    <string name="model_download">%1$s डाउनलोड करें</string>
+    <string name="model_retry">फिर कोशिश करें</string>
+    <string name="quick_fill">क्विक फ़िल इस्तेमाल करें</string>
+    <string name="quick_fill_detail">क्विक फ़िल आसपास के रंग फैलाता है। इसमें डाउनलोड नहीं चाहिए, पर बारीकियां धुंधली हो जाती हैं।</string>
+    <string name="ai_models">AI टूल</string>
+    <string name="ai_fill">AI फ़िल</string>
+    <string name="model_not_downloaded">डाउनलोड नहीं है। पाने के लिए टैप करें, %1$s।</string>
+    <string name="model_delete">AI डाउनलोड हटाएं</string>
+    <string name="model_delete_detail">%1$s जगह खाली होगी। आप इन्हें फिर डाउनलोड कर सकते हैं।</string>
+
+    <!-- Hidden photo data -->
+    <string name="hidden_data">छिपा डेटा</string>
+    <string name="see_hidden_data">देखें</string>
+    <string name="holds_location_camera">इस फ़ोटो में इसकी जगह और कैमरे की जानकारी है</string>
+    <string name="holds_location">इस फ़ोटो में इसकी जगह की जानकारी है</string>
+    <string name="holds_camera">इस फ़ोटो में कैमरे की जानकारी है</string>
+    <string name="holds_other">इस फ़ोटो में छिपा डेटा है</string>
+    <string name="hidden_data_intro">%1$s में ऐसा डेटा है जो तस्वीर में नहीं दिखता। असली फ़ाइल जिसे भी मिले, वह इसे पढ़ सकता है।</string>
+    <string name="hidden_data_none">जगह या कैमरे की कोई जानकारी नहीं मिली</string>
+    <string name="hidden_data_none_body">Unblend ने इस फ़ाइल में जगह, कैमरे की जानकारी, तारीख और लेखक खोजे, पर कुछ नहीं मिला।</string>
+    <string name="hidden_data_copy_note">Unblend से सेव या शेयर की गई कॉपी नई फ़ाइल होती है और उसमें यह डेटा नहीं होता। उसमें Content Credentials भी नहीं रहते। आपकी असली फ़ाइल वैसी ही रहती है और उसमें यह डेटा बना रहता है।</string>
+    <string name="save_without_data">इस डेटा के बिना सेव करें</string>
+    <string name="data_location">जगह</string>
+    <string name="data_taken">कब ली गई</string>
+    <string name="data_camera">कैमरा</string>
+    <string name="data_lens">लेंस</string>
+    <string name="data_settings">कैमरा सेटिंग</string>
+    <string name="data_serial">कैमरे का सीरियल नंबर</string>
+    <string name="data_author">लेखक</string>
+    <string name="data_software">सॉफ़्टवेयर</string>
+    <string name="data_description">विवरण</string>
+    <string name="location_hidden">इस फ़ोटो में जगह की जानकारी है, पर Android ने उसे Unblend से छिपा दिया।</string>
+    <string name="location_pick_again">जगह देखने के लिए इसे फिर से चुनें</string>
+    <string name="location_other_photo">यह अलग फ़ोटो है। जगह देखने के लिए वही फ़ोटो चुनें।</string>
+    <string name="location_not_shared">जगह की जानकारी शेयर नहीं हुई। पिकर में जगह की जानकारी चालू करें और फ़ोटो फिर से चुनें।</string>
+    <string name="left_out_location_camera">सेव की गई कॉपी में जगह और कैमरे की जानकारी नहीं होगी</string>
+    <string name="left_out_location">सेव की गई कॉपी में जगह की जानकारी नहीं होगी</string>
+    <string name="left_out_camera">सेव की गई कॉपी में कैमरे की जानकारी नहीं होगी</string>
+    <string name="left_out_other">सेव की गई कॉपी में छिपा डेटा नहीं होगा</string>
 </resources>
