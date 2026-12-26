@@ -36,6 +36,20 @@
             android:name="firebase_analytics_collection_enabled"
             android:value="false" />
 
+        <!-- Consent mode v2: denied until Google's consent form answers (Telemetry.applyConsent). -->
+        <meta-data
+            android:name="google_analytics_default_allow_analytics_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_user_data"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+
         <!-- Google Play services fetches the text models when the app is installed. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"

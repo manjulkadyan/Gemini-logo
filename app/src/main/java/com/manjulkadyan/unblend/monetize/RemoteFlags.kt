@@ -15,6 +15,7 @@ object RemoteFlags {
         "interstitial_enabled" to true,
         "interstitial_min_interval_seconds" to 180L,
         "app_open_enabled" to true,
+        "app_open_min_interval_seconds" to 240L,
         "rewarded_enabled" to true,
         "paywall_enabled" to true,
         "rewarded_saves_per_ad" to 5L,
@@ -54,6 +55,8 @@ object RemoteFlags {
     val interstitialEnabled: Boolean get() = adsEnabled && bool("interstitial_enabled")
     val interstitialMinIntervalMs: Long get() = long("interstitial_min_interval_seconds").coerceAtLeast(0) * 1000
     val appOpenEnabled: Boolean get() = adsEnabled && bool("app_open_enabled")
+    /** The app open ad waits this long after any full-screen ad, its own included. */
+    val appOpenMinIntervalMs: Long get() = long("app_open_min_interval_seconds").coerceAtLeast(0) * 1000
     val rewardedEnabled: Boolean get() = adsEnabled && bool("rewarded_enabled")
     val paywallEnabled: Boolean get() = bool("paywall_enabled")
 

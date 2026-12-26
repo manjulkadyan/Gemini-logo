@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
 import androidx.compose.ui.res.stringResource
 import com.manjulkadyan.unblend.AiModel
 import com.manjulkadyan.unblend.BuildConfig
@@ -43,14 +42,7 @@ private enum class Picker { FORMAT, NAME, THEME }
 fun SettingsScreen(vm: MainViewModel) {
     val c = Ub.colors
     val context = LocalContext.current
-    val open: (String) -> Unit = { url ->
-        try {
-            Ads.skipNextAppOpen()
-            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        } catch (_: ActivityNotFoundException) {
-            vm.noBrowser()
-        }
-    }
+    val open = rememberOpenUrl(vm)
     var picker by remember { mutableStateOf<Picker?>(null) }
     val formatLabels = listOf(
         FormatPref.SAME to stringResource(R.string.format_same_each),
@@ -92,7 +84,11 @@ fun SettingsScreen(vm: MainViewModel) {
                 if (Build.VERSION.SDK_INT >= 33) {
                     SettingRow(stringResource(R.string.language), currentLanguage(), {
                         val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                        try { context.startActivity(intent) } catch (_: ActivityNotFoundException) {}
+                        try {
+                            // The person comes back from system settings, so no app open ad.
+                            Ads.skipNextAppOpen()
+                            context.startActivity(intent)
+                        } catch (_: ActivityNotFoundException) {}
                     })
                 } else {
                     SettingRow(stringResource(R.string.language), stringResource(R.string.language_follows_phone), null)
@@ -125,9 +121,19 @@ fun SettingsScreen(vm: MainViewModel) {
             Column(Modifier.fillMaxWidth().background(c.surface)) {
                 if (vm.pro) {
                     SettingRow(stringResource(R.string.unblend_pro), stringResource(R.string.pro_active), null)
+                    // A lifetime purchase has nothing to manage. An unknown plan shows the row.
+                    if (vm.proPlan != ProPlan.LIFETIME) {
+                        Hairline(Modifier.padding(start = Space.l))
+                        SettingRow(
+                            stringResource(R.string.manage_subscription), stringResource(R.string.manage_subscription_detail),
+                            { open(Links.manageSubscription(context.packageName)) },
+                        )
+                    }
                 } else if (vm.paywallEnabled) {
-                    val monthly = vm.prices[ProPlan.MONTHLY] ?: stringResource(R.string.price_monthly)
-                    SettingRow(stringResource(R.string.unlock_pro), stringResource(R.string.pro_row_body, monthly), { vm.openProSheet(PaywallSource.SETTINGS) })
+                    val monthly = vm.prices[ProPlan.MONTHLY]
+                    val body = if (monthly != null) stringResource(R.string.pro_row_body, monthly.formatted)
+                        else stringResource(R.string.pro_row_body_plain)
+                    SettingRow(stringResource(R.string.unlock_pro), body, { vm.openProSheet(PaywallSource.SETTINGS) })
                 }
                 Hairline(Modifier.padding(start = Space.l))
                 SettingRow(stringResource(R.string.restore_purchase), null, vm::restorePurchase)
@@ -144,7 +150,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
             SectionLabel(stringResource(R.string.about))
             Column(Modifier.fillMaxWidth().background(c.surface)) {
-                LEGAL_LINKS.forEachIndexed { i, (title, url) ->
+                Links.LEGAL.forEachIndexed { i, (title, url) ->
                     if (i > 0) Hairline(Modifier.padding(start = Space.l))
                     SettingRow(stringResource(title), null, { open(url) })
                 }
@@ -169,12 +175,3 @@ private fun currentLanguage(): String {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     return locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
 }
-
-private const val SITE = "https://revaramdoot.com"
-
-private val LEGAL_LINKS = listOf(
-    R.string.privacy_policy to "$SITE/privacy-unblend",
-    R.string.terms_of_service to "$SITE/terms-unblend",
-    R.string.delete_your_data to "$SITE/unblend/delete_data",
-    R.string.open_source_licenses to "$SITE/unblend/licenses",
-)

@@ -34,7 +34,9 @@ val canSign = signingKeys.all { it.isNotEmpty() }
 gradle.taskGraph.whenReady {
     if (allTasks.any { it.path == ":app:bundleRelease" || it.path == ":app:assembleRelease" }) {
         val adKeys = listOf("admob.appId", "admob.banner", "admob.interstitial", "admob.rewarded", "admob.appOpen")
-        val missing = (adKeys + "revenuecat.apiKey").filter { key(it).isEmpty() }
+        // Google's test IDs count as missing: a release with them earns nothing.
+        val missing = (adKeys + "revenuecat.apiKey").filter { key(it).isEmpty() || key(it).contains("3940256099942544") } +
+            listOfNotNull("app/google-services.json".takeUnless { file("google-services.json").exists() })
         if (missing.isNotEmpty()) logger.warn("Not ready for Google Play. Missing keys: ${missing.joinToString()}")
         if (!canSign) logger.warn("Not ready for Google Play. This release build is not signed.")
     }
@@ -69,6 +71,15 @@ android {
     }
 
     buildTypes {
+        // Debug builds always use Google's test ads. Real ads on a developer's own phone count
+        // as invalid traffic and can get the AdMob account suspended.
+        debug {
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "ADMOB_BANNER", "\"ca-app-pub-3940256099942544/9214589741\"")
+            buildConfigField("String", "ADMOB_INTERSTITIAL", "\"ca-app-pub-3940256099942544/1033173712\"")
+            buildConfigField("String", "ADMOB_REWARDED", "\"ca-app-pub-3940256099942544/5224354917\"")
+            buildConfigField("String", "ADMOB_APP_OPEN", "\"ca-app-pub-3940256099942544/9257395921\"")
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true

@@ -7,6 +7,7 @@ import com.manjulkadyan.unblend.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.google.android.ump.ConsentInformation
 
 /**
  * Analytics events and crash reports through Firebase. Every call does nothing when the build
@@ -27,6 +28,8 @@ object Telemetry {
             FirebaseApp.getApps(context).isNotEmpty() || FirebaseApp.initializeApp(context) != null
         }.getOrDefault(false)
         if (!firebaseReady) return
+        // Debug crashes stay out of the release dashboard. Analytics stays on for DebugView.
+        runCatching { FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG) }
         analytics = runCatching { FirebaseAnalytics.getInstance(context) }.getOrNull()
     }
 
@@ -40,6 +43,38 @@ object Telemetry {
             a.setAnalyticsCollectionEnabled(allowed)
             if (allowed) properties.forEach { (k, v) -> a.setUserProperty(k, v) }
         }
+    }
+
+    /**
+     * Consent mode v2. The manifest denies all four types until the user answers.
+     * Outside the EEA and the UK (no GDPR), or when no form is needed, all four are granted.
+     * Otherwise the TCF purposes that Google's form wrote decide each type.
+     * An UNKNOWN status keeps the denied defaults.
+     */
+    fun applyConsent(context: Context, umpStatus: Int) {
+        val a = analytics ?: return
+        if (umpStatus == ConsentInformation.ConsentStatus.UNKNOWN) return
+        val tcf = context.getSharedPreferences(context.packageName + "_preferences", Context.MODE_PRIVATE)
+        val gdprApplies = runCatching { tcf.getInt("IABTCF_gdprApplies", 0) }
+            .getOrElse { tcf.getString("IABTCF_gdprApplies", "0")?.toIntOrNull() ?: 0 }
+        val all = umpStatus == ConsentInformation.ConsentStatus.NOT_REQUIRED || gdprApplies != 1
+        val purposes = tcf.getString("IABTCF_PurposeConsents", "").orEmpty()
+        // Purpose N is the character at index N - 1.
+        fun purpose(n: Int) = all || purposes.getOrNull(n - 1) == '1'
+        fun status(on: Boolean) =
+            if (on) FirebaseAnalytics.ConsentStatus.GRANTED else FirebaseAnalytics.ConsentStatus.DENIED
+        val storage = purpose(1)
+        runCatching {
+            a.setConsent(
+                mapOf(
+                    FirebaseAnalytics.ConsentType.ANALYTICS_STORAGE to status(storage),
+                    FirebaseAnalytics.ConsentType.AD_STORAGE to status(storage),
+                    FirebaseAnalytics.ConsentType.AD_USER_DATA to status(storage && purpose(7)),
+                    FirebaseAnalytics.ConsentType.AD_PERSONALIZATION to status(purpose(3) && purpose(4)),
+                )
+            )
+        }
+        if (BuildConfig.DEBUG) Log.d(TAG, "consent ump=$umpStatus gdpr=$gdprApplies purposes=$purposes")
     }
 
     fun event(name: String, vararg params: Pair<String, Any>) {

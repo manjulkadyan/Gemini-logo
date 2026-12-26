@@ -53,8 +53,7 @@ class Prefs(context: Context) {
 
     fun savesLeftToday(): Int {
         if (pro) return Int.MAX_VALUE
-        val today = LocalDate.now().toString()
-        if (sp.getString("saves_day", null) != today) return RemoteFlags.freeSavesPerDay
+        if (isNewDay()) return RemoteFlags.freeSavesPerDay
         return (RemoteFlags.freeSavesPerDay + sp.getInt("saves_bonus", 0) - sp.getInt("saves_used", 0)).coerceAtLeast(0)
     }
 
@@ -72,9 +71,22 @@ class Prefs(context: Context) {
     }
 
     private fun rollDay() {
-        val today = LocalDate.now().toString()
-        if (sp.getString("saves_day", null) != today) {
-            sp.edit().putString("saves_day", today).putInt("saves_used", 0).putInt("saves_bonus", 0).apply()
+        if (isNewDay()) {
+            sp.edit().putString("saves_day", LocalDate.now().toString())
+                .putInt("saves_used", 0).putInt("saves_bonus", 0).apply()
         }
+    }
+
+    /**
+     * True when the stored day is before today, so setting the clock back gives no new saves.
+     * A stored day more than one day ahead is a wrong clock (one day covers time zone travel),
+     * and it resets too, so a bad date cannot block saves for months.
+     */
+    private fun isNewDay(): Boolean {
+        val today = LocalDate.now()
+        val stored = sp.getString("saves_day", null)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: return true
+        return stored.isBefore(today) || stored.isAfter(today.plusDays(1))
     }
 }

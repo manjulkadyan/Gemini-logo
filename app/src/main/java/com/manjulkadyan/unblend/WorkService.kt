@@ -64,6 +64,21 @@ object WorkProgress {
         finished = Finished(cleaned)
         _status.value = null
     }
+
+    /**
+     * Stops the work when Android ends the service at its time limit. The view model sets it.
+     * Runs on the main thread.
+     */
+    @Volatile var onTimeout: (() -> Unit)? = null
+
+    /** The system stopped the service. Cancel the work, so nothing runs without the notification. */
+    fun timedOut() {
+        runCatching { onTimeout?.invoke() }
+        synchronized(this) {
+            finished = null
+            _status.value = null
+        }
+    }
 }
 
 /** True while an activity of this app is on screen. Set by [MainActivity]. */
@@ -155,10 +170,11 @@ class WorkService : Service() {
     }
 
     /**
-     * Android 15+ allows about six hours of this service a day and crashes the app if it stays
-     * past that. The work itself goes on for as long as the app is kept alive.
+     * Android 15 and later stop a mediaProcessing service after six hours in a day. The app must
+     * stop the service within seconds, or the system ends the app. Files saved so far stay saved.
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        WorkProgress.timedOut()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

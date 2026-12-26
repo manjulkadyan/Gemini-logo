@@ -59,7 +59,12 @@ object Ads {
     private var rewarded: RewardedAd? = null
     private var appOpen: AppOpenAd? = null
     private var appOpenLoadedAt = 0L
-    private var lastInterstitialAt = 0L
+    /** When the last full-screen ad of any format showed. Two never run back to back. */
+    private var lastFullScreenAt = 0L
+    private var interstitialLoading = false
+    private var appOpenLoading = false
+    /** Wait before the next rewarded load after a failure. 0 after a success. */
+    private var rewardedRetryMs = 0L
 
     /** A full-screen ad is on screen. */
     @Volatile private var showing = false
@@ -67,6 +72,10 @@ object Ads {
     @Volatile var suppressAppOpen = false
     /** Set before the app opens the photo picker, a share sheet or a browser. */
     @Volatile private var skipNextAppOpen = false
+    /** The free-limit sheet is open. It holds the paywall and the rewarded ad, so no app open ad. */
+    @Volatile var freeLimitOpen = false
+    /** Google's consent form may be on screen. */
+    @Volatile private var consentFormOpen = false
     private var backgroundAt = 0L
     private var current: WeakReference<Activity> = WeakReference(null)
     /** The activity in [current] is resumed now, not only started. */
@@ -78,6 +87,8 @@ object Ads {
 
     fun init(application: Application) {
         app = application
+        // The answer from an earlier launch, so Analytics follows it from the first event.
+        runCatching { Telemetry.applyConsent(app, UserMessagingPlatform.getConsentInformation(app).consentStatus) }
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: Activity) {
                 current = WeakReference(a)
@@ -120,7 +131,9 @@ object Ads {
                 updatePrivacy(info)
                 return@requestConsentInfoUpdate
             }
+            consentFormOpen = true
             UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                consentFormOpen = false
                 gathering = false
                 updatePrivacy(info)
                 if (info.canRequestAds()) start()
@@ -140,6 +153,8 @@ object Ads {
         UserMessagingPlatform.showPrivacyOptionsForm(activity) {
             val info = UserMessagingPlatform.getConsentInformation(activity)
             updatePrivacy(info)
+            // A new yes to ads starts the SDK now, not at the next launch.
+            if (!noAds && info.canRequestAds()) start()
         }
     }
 
@@ -147,6 +162,8 @@ object Ads {
         val analytics = analyticsAllowed(info)
         Telemetry.allowAnalytics(analytics)
         if (analytics) Billing.linkAnalytics()
+        // Consent mode v2: the same answer sets each Analytics and ads consent type.
+        Telemetry.applyConsent(app, info.consentStatus)
         _privacyOptionsRequired.value =
             info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
     }
@@ -168,10 +185,15 @@ object Ads {
 
     private fun start() {
         if (!started.compareAndSet(false, true)) return
-        MobileAds.initialize(app) {
-            _ready.value = true
-            preload()
-        }
+        // Google asks for initialize off the main thread. Loads must run on the main thread.
+        Thread({
+            MobileAds.initialize(app) {
+                main.post {
+                    _ready.value = true
+                    preload()
+                }
+            }
+        }, "ads-init").start()
     }
 
     private fun preload() {
@@ -186,35 +208,61 @@ object Ads {
         if (pro) {
             interstitial = null; rewarded = null; appOpen = null
             _rewardedReady.value = false
+            main.removeCallbacks(retryRewarded)
+            rewardedRetryMs = 0
         } else preload()
     }
 
     fun skipNextAppOpen() { skipNextAppOpen = true }
+
+    /**
+     * The app opened to do something (a share, the tile, the widget, Edit or Open with), so no
+     * app open ad covers it. Clears a pending ad and skips the next one, because the intent and
+     * the process start can arrive in either order.
+     */
+    fun cancelPendingAppOpen() {
+        appOpenDue = false
+        skipNextAppOpen = true
+        main.removeCallbacks(appOpenPoll)
+    }
+
+    /** Can a full-screen ad show now, given the gap since the last one? */
+    private fun gapPassed(now: Long, minGapMs: Long) = lastFullScreenAt == 0L || now - lastFullScreenAt >= minGapMs
 
     private fun request() = AdRequest.Builder().build()
 
     // Interstitial -------------------------------------------------------------
 
     private fun loadInterstitial() {
-        if (interstitial != null) return
+        // No request before consent and the SDK start, and none for Pro.
+        if (!_ready.value || noAds || interstitial != null || interstitialLoading) return
+        interstitialLoading = true
         InterstitialAd.load(app, BuildConfig.ADMOB_INTERSTITIAL, request(), object : InterstitialAdLoadCallback() {
             override fun onAdLoaded(ad: InterstitialAd) {
+                interstitialLoading = false
                 ad.onPaidEventListener = paid("interstitial", ad.adUnitId)
                 interstitial = ad
             }
-            override fun onAdFailedToLoad(e: LoadAdError) { interstitial = null; loadFailed("interstitial", e) }
+            override fun onAdFailedToLoad(e: LoadAdError) {
+                interstitialLoading = false
+                interstitial = null; loadFailed("interstitial", e)
+            }
         })
     }
 
-    /** Shows the interstitial after a batch if enough time passed since the last one. */
+    /**
+     * Shows the interstitial after a batch if enough time passed since the last full-screen ad.
+     * Only on the resumed activity, so it never opens behind another app.
+     */
     fun maybeShowInterstitial(activity: Activity) {
         if (noAds || showing || !RemoteFlags.interstitialEnabled) return
+        if (!resumed || current.get() !== activity || activity.isFinishing) return
         val now = SystemClock.elapsedRealtime()
-        if (lastInterstitialAt != 0L && now - lastInterstitialAt < RemoteFlags.interstitialMinIntervalMs) return
+        if (!gapPassed(now, RemoteFlags.interstitialMinIntervalMs)) return
         val ad = interstitial ?: return loadInterstitial()
         interstitial = null
         ad.fullScreenContentCallback = fullScreen("interstitial") { loadInterstitial() }
-        lastInterstitialAt = now
+        lastFullScreenAt = now
         showing = true
         ad.show(activity)
     }
@@ -222,11 +270,13 @@ object Ads {
     // Rewarded -----------------------------------------------------------------
 
     private fun loadRewarded() {
-        if (rewarded != null || rewardedLoading) return
+        if (!_ready.value || noAds || !RemoteFlags.rewardedEnabled || rewarded != null || rewardedLoading) return
         rewardedLoading = true
         RewardedAd.load(app, BuildConfig.ADMOB_REWARDED, request(), object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) {
                 rewardedLoading = false
+                rewardedRetryMs = 0
+                main.removeCallbacks(retryRewarded)
                 ad.onPaidEventListener = paid("rewarded", ad.adUnitId)
                 rewarded = ad; _rewardedReady.value = true
             }
@@ -234,8 +284,23 @@ object Ads {
                 rewardedLoading = false
                 rewarded = null; _rewardedReady.value = false
                 loadFailed("rewarded", e)
+                // Offline or no fill: try again later, so the watch-ad button does not stay off.
+                rewardedRetryMs = if (rewardedRetryMs == 0L) REWARDED_RETRY_FIRST_MS
+                else (rewardedRetryMs * 2).coerceAtMost(REWARDED_RETRY_MAX_MS)
+                main.removeCallbacks(retryRewarded)
+                main.postDelayed(retryRewarded, rewardedRetryMs)
             }
         })
+    }
+
+    private val retryRewarded = Runnable { loadRewarded() }
+
+    /** Loads the rewarded ad now, for example when the free-limit sheet opens. */
+    fun preloadRewarded() {
+        if (rewarded != null || rewardedLoading) return
+        main.removeCallbacks(retryRewarded)
+        rewardedRetryMs = 0
+        loadRewarded()
     }
 
     /**
@@ -244,7 +309,7 @@ object Ads {
      */
     fun ensureRewarded(activity: Activity) {
         if (noAds || !RemoteFlags.rewardedEnabled) return
-        if (_ready.value) loadRewarded() else gatherConsent(activity)
+        if (_ready.value) preloadRewarded() else gatherConsent(activity)
     }
 
     /**
@@ -257,8 +322,8 @@ object Ads {
         rewarded = null
         _rewardedReady.value = false
         ad.fullScreenContentCallback = fullScreen("rewarded") {
-            // Counts toward the interstitial gap, so two full-screen ads never run back to back.
-            lastInterstitialAt = SystemClock.elapsedRealtime()
+            // Counts toward the gap, so two full-screen ads never run back to back.
+            lastFullScreenAt = SystemClock.elapsedRealtime()
             loadRewarded(); onClosed()
         }
         showing = true
@@ -269,13 +334,19 @@ object Ads {
     // App open -----------------------------------------------------------------
 
     private fun loadAppOpen() {
+        if (!_ready.value || noAds || appOpenLoading) return
         if (appOpen != null && !appOpenExpired()) return
+        appOpenLoading = true
         AppOpenAd.load(app, BuildConfig.ADMOB_APP_OPEN, request(), object : AppOpenAd.AppOpenAdLoadCallback() {
             override fun onAdLoaded(ad: AppOpenAd) {
+                appOpenLoading = false
                 ad.onPaidEventListener = paid("app_open", ad.adUnitId)
                 appOpen = ad; appOpenLoadedAt = SystemClock.elapsedRealtime()
             }
-            override fun onAdFailedToLoad(e: LoadAdError) { appOpen = null; loadFailed("app_open", e) }
+            override fun onAdFailedToLoad(e: LoadAdError) {
+                appOpenLoading = false
+                appOpen = null; loadFailed("app_open", e)
+            }
         })
     }
 
@@ -288,7 +359,7 @@ object Ads {
         // The cold start shows the splash and the consent form, not an ad.
         if (backgroundAt == 0L) return
         val away = SystemClock.elapsedRealtime() - backgroundAt
-        if (skip || away < MIN_AWAY_MS || noAds || showing || suppressAppOpen || !RemoteFlags.appOpenEnabled) return
+        if (skip || away < MIN_AWAY_MS || appOpenBlocked()) return
         appOpenDue = true
         // The process starts before the activity resumes, so this usually waits for onActivityResumed.
         if (resumed) showAppOpen()
@@ -305,17 +376,25 @@ object Ads {
         if (!resumed || activity.isFinishing) return
         if (keyguardLocked()) {
             // The unlock animation can still run at resume. Look again shortly, while resumed.
-            main.postDelayed(::showAppOpen, 700)
+            main.removeCallbacks(appOpenPoll)
+            main.postDelayed(appOpenPoll, 700)
             return
         }
         appOpenDue = false
-        if (noAds || showing || suppressAppOpen || !RemoteFlags.appOpenEnabled) return
+        val now = SystemClock.elapsedRealtime()
+        if (appOpenBlocked() || !gapPassed(now, RemoteFlags.appOpenMinIntervalMs)) return
         val ad = appOpen?.takeUnless { appOpenExpired() } ?: return loadAppOpen()
         appOpen = null
         ad.fullScreenContentCallback = fullScreen("app_open") { loadAppOpen() }
+        lastFullScreenAt = now
         showing = true
         ad.show(activity)
     }
+
+    private val appOpenPoll = Runnable { showAppOpen() }
+
+    private fun appOpenBlocked() =
+        noAds || showing || suppressAppOpen || freeLimitOpen || consentFormOpen || !RemoteFlags.appOpenEnabled
 
     private fun fullScreen(format: String, after: () -> Unit) = object : FullScreenContentCallback() {
         override fun onAdShowedFullScreenContent() {
@@ -348,4 +427,6 @@ object Ads {
 
     /** Coming back from a quick task switch is not a new visit. */
     private const val MIN_AWAY_MS = 30_000L
+    private const val REWARDED_RETRY_FIRST_MS = 30_000L
+    private const val REWARDED_RETRY_MAX_MS = 600_000L
 }

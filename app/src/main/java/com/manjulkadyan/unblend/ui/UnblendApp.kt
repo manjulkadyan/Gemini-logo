@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +51,12 @@ import com.manjulkadyan.unblend.Snack
 import com.google.android.play.core.review.ReviewManagerFactory
 import com.google.android.play.core.ktx.launchReview
 import com.google.android.play.core.ktx.requestReview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.manjulkadyan.unblend.monetize.Ads
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun UnblendApp(vm: MainViewModel) {
@@ -90,10 +96,16 @@ fun UnblendApp(vm: MainViewModel) {
     }
 
     // A full-screen ad after a batch save. Ads decides if one is due.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm.askInterstitial) {
         if (!vm.askInterstitial) return@LaunchedEffect
+        // Never on top of the "Saved" message: wait until it closes (5 seconds, or a tap).
+        withTimeoutOrNull(30_000) { snapshotFlow { vm.snack }.first { it == null } }
         delay(600)
-        (context as? Activity)?.let(com.manjulkadyan.unblend.monetize.Ads::maybeShowInterstitial)
+        // Only while the app is on screen, not behind a share sheet or the app that "Open" started.
+        if (vm.snack == null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            (context as? Activity)?.let(Ads::maybeShowInterstitial)
+        }
         // Reset last: the key change cancels this effect, which before cancelled the delay.
         vm.interstitialShown()
     }
@@ -155,6 +167,8 @@ private fun SnackHost(vm: MainViewModel, modifier: Modifier) {
                 if (s.open != null) action = stringResource(R.string.open) to {
                     val intent = Intent(Intent.ACTION_VIEW).setDataAndType(s.open, s.openMime)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // Coming back from the viewer is not a new visit, so no app open ad.
+                    Ads.skipNextAppOpen()
                     try { context.startActivity(intent) } catch (_: ActivityNotFoundException) {}
                     vm.dismissSnack()
                 }

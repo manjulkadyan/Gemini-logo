@@ -92,6 +92,8 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         // Reopened from Recents: the files were handled when the app first got them.
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        // A share, Edit, Open with, the tile or the widget came here to do a job. No app open ad on top.
+        if (intent.action != null && intent.action != Intent.ACTION_MAIN) Ads.cancelPendingAppOpen()
         val uris: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(intent.streamExtra())
             Intent.ACTION_SEND_MULTIPLE -> intent.streamListExtra()

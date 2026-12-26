@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.manjulkadyan.unblend.BuildConfig
 import com.manjulkadyan.unblend.CropPreset
 import com.manjulkadyan.unblend.FormatPref
 import com.manjulkadyan.unblend.ImageIo
@@ -53,6 +54,7 @@ import com.manjulkadyan.unblend.R
 import com.manjulkadyan.unblend.SaveRequest
 import com.manjulkadyan.unblend.monetize.Ads
 import com.manjulkadyan.unblend.monetize.Billing
+import com.manjulkadyan.unblend.monetize.PlanPrice
 import com.manjulkadyan.unblend.monetize.findActivity
 import kotlinx.coroutines.delay
 
@@ -215,30 +217,52 @@ private fun CropChips(selected: CropPreset, onPick: (CropPreset) -> Unit) {
 
 /**
  * Monthly, yearly or lifetime, with the matching unlock button. Remote Config picks the plan
- * selected first and can hide lifetime.
+ * selected first and can hide lifetime. Every price comes from Google Play.
  */
 @Composable
 private fun PlanPicker(vm: MainViewModel) {
     val c = Ub.colors
-    val plan = vm.plan
+    // A release build without a RevenueCat key cannot sell Pro, so it shows no buy button.
+    if (!vm.billingReady && !BuildConfig.DEBUG) {
+        Text(stringResource(R.string.purchases_not_ready), style = Ub.type.body, color = c.inkMuted)
+        return
+    }
     val context = LocalContext.current
-    // Google Play's local price when RevenueCat has it, the built-in price before that.
-    val monthly = vm.prices[ProPlan.MONTHLY] ?: stringResource(R.string.price_monthly)
-    val yearly = vm.prices[ProPlan.YEARLY] ?: stringResource(R.string.price_yearly)
-    val lifetime = vm.prices[ProPlan.LIFETIME] ?: stringResource(R.string.price_lifetime)
-    // From the prices on screen, so it is right in every currency. Built-in prices: $1 and $7.
-    val saving = if (vm.prices.isEmpty()) BUILT_IN_SAVING else Billing.yearlySaving()
-    val yearlyDetail = if (saving != null) stringResource(R.string.plan_yearly_detail, yearly, saving)
-    else stringResource(R.string.plan_yearly_detail_plain, yearly)
-    // The regular price is only known in US dollars, so other currencies leave it out.
-    val currency = vm.prices[ProPlan.LIFETIME]?.let { Billing.priceOf(ProPlan.LIFETIME)?.second } ?: "USD"
-    RadioRow(stringResource(R.string.plan_monthly), stringResource(R.string.plan_monthly_detail, monthly), plan == ProPlan.MONTHLY) { vm.selectPlan(ProPlan.MONTHLY) }
-    RadioRow(stringResource(R.string.plan_yearly), yearlyDetail, plan == ProPlan.YEARLY) { vm.selectPlan(ProPlan.YEARLY) }
-    if (vm.lifetimeEnabled) {
+    val openUrl = rememberOpenUrl(vm)
+    val plan = vm.plan
+    val prices = vm.prices
+    // A debug build without a key has no prices. Its button turns Pro on, to test the paid flow.
+    val testBuild = !vm.billingReady
+    val loading = !testBuild && prices.isEmpty()
+    LaunchedEffect(loading) { if (loading) vm.refreshBilling() }
+    val placeholder = if (testBuild) null else stringResource(R.string.prices_loading)
+    val monthly = prices[ProPlan.MONTHLY]
+    val yearly = prices[ProPlan.YEARLY]
+    val lifetime = prices[ProPlan.LIFETIME]
+    // While prices load, every plan shows. After that, a plan the offering does not have is hidden.
+    val shows: (PlanPrice?) -> Boolean = { testBuild || loading || it != null }
+    if (shows(monthly)) {
+        RadioRow(
+            stringResource(R.string.plan_monthly),
+            monthly?.let { stringResource(R.string.plan_monthly_detail, it.formatted) } ?: placeholder,
+            plan == ProPlan.MONTHLY,
+        ) { vm.selectPlan(ProPlan.MONTHLY) }
+    }
+    if (shows(yearly)) {
+        val saving = Billing.yearlySaving()
+        RadioRow(
+            stringResource(R.string.plan_yearly),
+            yearly?.let {
+                if (saving != null) stringResource(R.string.plan_yearly_detail, it.formatted, saving)
+                else stringResource(R.string.plan_yearly_detail_plain, it.formatted)
+            } ?: placeholder,
+            plan == ProPlan.YEARLY,
+        ) { vm.selectPlan(ProPlan.YEARLY) }
+    }
+    if (vm.lifetimeEnabled && shows(lifetime)) {
         RadioRow(
             stringResource(R.string.plan_lifetime),
-            if (currency == "USD") stringResource(R.string.plan_lifetime_launch_detail, lifetime, stringResource(R.string.price_lifetime_regular))
-            else stringResource(R.string.plan_lifetime_launch_detail_plain, lifetime),
+            lifetime?.let { stringResource(R.string.plan_lifetime_launch_detail, it.formatted) } ?: placeholder,
             plan == ProPlan.LIFETIME,
         ) { vm.selectPlan(ProPlan.LIFETIME) }
     }
@@ -250,19 +274,31 @@ private fun PlanPicker(vm: MainViewModel) {
         )
         Spacer(Modifier.height(Space.m))
     }
+    val price = prices[plan]?.formatted
     PrimaryButton(
-        when (plan) {
-            ProPlan.MONTHLY -> stringResource(R.string.unlock_pro_monthly, monthly)
-            ProPlan.YEARLY -> stringResource(R.string.unlock_pro_yearly, yearly)
-            ProPlan.LIFETIME -> stringResource(R.string.unlock_pro_lifetime, lifetime)
+        when {
+            price == null -> stringResource(if (loading) R.string.prices_loading else R.string.unlock_pro)
+            plan == ProPlan.MONTHLY -> stringResource(R.string.unlock_pro_monthly, price)
+            plan == ProPlan.YEARLY -> stringResource(R.string.unlock_pro_yearly, price)
+            else -> stringResource(R.string.unlock_pro_lifetime, price)
         },
         { vm.unlockPro(context.findActivity(), plan) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock,
         // A second purchase while the first one is being confirmed could charge twice.
-        enabled = !vm.billingBusy && vm.purchaseNote != R.string.purchase_pending,
+        enabled = (testBuild || price != null) && !vm.billingBusy && vm.purchaseNote != R.string.purchase_pending,
     )
     Spacer(Modifier.height(Space.s))
-    Text(stringResource(R.string.pro_terms), style = Ub.type.bodySm, color = c.inkMuted)
+    Text(
+        stringResource(if (plan == ProPlan.LIFETIME) R.string.pro_terms_lifetime else R.string.pro_terms),
+        style = Ub.type.bodySm, color = c.inkMuted,
+    )
+    Spacer(Modifier.height(Space.xs))
+    QuietButton(stringResource(R.string.restore_purchase), vm::restorePurchase, Modifier.fillMaxWidth(), enabled = !vm.billingBusy)
+    Row(Modifier.fillMaxWidth()) {
+        QuietButton(stringResource(R.string.terms_of_service), { openUrl(Links.TERMS) }, Modifier.weight(1f))
+        QuietButton(stringResource(R.string.privacy_policy), { openUrl(Links.PRIVACY) }, Modifier.weight(1f))
+    }
 }
+
 
 @Composable
 fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
@@ -328,7 +364,6 @@ fun FreeLimitSheet(vm: MainViewModel, req: SaveRequest) {
     }
 }
 
-private const val BUILT_IN_SAVING = 41
 private const val AD_RETRY_FIRST_MS = 5_000L
 private const val AD_RETRY_MAX_MS = 60_000L
 

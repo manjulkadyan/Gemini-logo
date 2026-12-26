@@ -1,6 +1,7 @@
 # Unblend
 
-An Android app that takes the visible AI mark off images and videos, on the phone itself.
+An Android app that takes the visible AI mark off images and videos. The cleaning runs on the
+phone, and no image or video is uploaded.
 
 ## What it does
 
@@ -109,7 +110,8 @@ where they have a clear colour of their own and covers the whole line where they
 
 ## Build
 
-Requires JDK 17 and the Android SDK (API 36).
+Requires JDK 17 and the Android SDK (API 36). The app targets API 36 (`compileSdk` and
+`targetSdk` are 36). The minimum is API 29.
 
 ```bash
 ./gradlew :core:test          # engine tests (no Android SDK needed)
@@ -135,8 +137,14 @@ release.keyPassword=...
 ```
 
 The build needs a connection, because it sends the Crashlytics mapping file to Firebase. It prints a warning
-when the upload key, an AdMob ID or the RevenueCat key is missing. Raise `versionCode` in
-`app/build.gradle.kts` for every upload. [RELEASE.md](RELEASE.md) lists what to do and test first.
+when the upload key, `app/google-services.json`, an AdMob ID or the RevenueCat key is missing. An AdMob ID
+that is one of Google's test IDs (`ca-app-pub-3940256099942544...`) counts as missing, because a release
+with test ads earns nothing. Raise `versionCode` in `app/build.gradle.kts` for every upload.
+[RELEASE.md](RELEASE.md) lists what to do and test first.
+
+Every key in `local.properties` can also come from an environment variable. The name is the key
+in capitals, with `_` in place of `.`. For example, `admob.appId` becomes `ADMOB_APPID`, and
+`release.storeFile` becomes `RELEASE_STOREFILE`.
 
 ## Setup for Firebase, AdMob and RevenueCat
 
@@ -187,8 +195,8 @@ Google's test ads, and Pro cannot be bought (debug builds can turn Pro on to tes
    Firebase Analytics follows the same answer: it stays off until the consent check says it may
    run. Without a consent message in AdMob the check can fail, and Analytics then stays off.
 4. **Google Play Console.** Create the Pro products: a monthly and a yearly subscription, and a
-   one-time lifetime product if you want one. The app shows $1 a month, $7 a year and $4.99 lifetime
-   (a launch price, with $15 as the regular price) until the real prices load.
+   one-time lifetime product if you want one. The app shows the prices that Google Play
+   reports, and "Loading prices…" until they load.
 5. **RevenueCat.** Connect the Play app, import the products, and create an entitlement with the
    ID `pro`. Attach every Pro product to it. Make a current offering with the Monthly, Annual and
    Lifetime packages. Put the Google public API key in `local.properties`:
@@ -248,9 +256,6 @@ User properties: `pro`, `plan`, `free_saves_left_bucket` (`0`, `1-2`, `3+`) and
 `install_days_bucket` (`0`, `1-6`, `7-29`, `30+`). Crashlytics reports carry the keys `pro` and
 `screen`. When Firebase and RevenueCat both run, the app sends the Analytics app instance ID to
 RevenueCat.
-
-CI can pass the same values as environment variables, for example `ADMOB_APPID`,
-`REVENUECAT_APIKEY` and `RELEASE_STOREFILE`.
 
 To benchmark the engine on your own images:
 

@@ -24,7 +24,7 @@
 
     <!-- Home -->
     <string name="home_title">Take the AI mark off your images</string>
-    <string name="home_body">Choose images an AI app made for you. Unblend finds the visible mark and puts the original pixels back, on this phone. Your originals stay in the gallery.</string>
+    <string name="home_body">Choose images an AI app made for you. Unblend finds the visible mark and puts the original pixels back, on this phone. Your originals stay in the gallery. Use Unblend only on images and videos you made or have the right to edit.</string>
     <string name="choose_images">Choose images</string>
     <string name="home_share_hint">Or share an image or video to Unblend from your gallery or the AI app.</string>
     <string name="paste_image">Paste image</string>
@@ -87,10 +87,10 @@
     <string name="mode_text">Text</string>
     <string name="mark_found_at">AI mark found, %1$s</string>
     <string name="no_mark_found">No known AI mark found</string>
-    <string name="match_original">Matched the Gemini template at %1$d × %1$d px, in its original place. Unblend can reverse the blend and restore these pixels exactly.</string>
-    <string name="match_cropped">Matched the Gemini template at %1$d × %1$d px, moved by a crop. Unblend can reverse the blend and restore these pixels exactly.</string>
-    <string name="match_resized">Matched the Gemini template at %1$d × %1$d px in a resized copy. Unblend reverses the blend and fills the resampled edges by estimate.</string>
-    <string name="match_video">Matched the Gemini template at %1$d × %1$d px in every frame. Unblend reverses the blend in each frame and keeps the sound.</string>
+    <string name="match_original">Matched the known AI mark at %1$d × %1$d px, in its original place. Unblend can reverse the blend and restore these pixels exactly.</string>
+    <string name="match_cropped">Matched the known AI mark at %1$d × %1$d px, moved by a crop. Unblend can reverse the blend and restore these pixels exactly.</string>
+    <string name="match_resized">Matched the known AI mark at %1$d × %1$d px in a resized copy. Unblend reverses the blend and fills the resampled edges by estimate.</string>
+    <string name="match_video">Matched the known AI mark at %1$d × %1$d px in every frame. Unblend reverses the blend in each frame and keeps the sound.</string>
     <string name="match_video_learned">Found a still mark of %1$d × %2$d px that stays put while the video moves. Unblend learned its shape from the frames and reverses the blend in each one, keeping the sound.</string>
     <string name="no_mark_body">Unblend looked for the marks it knows, at every size and position. If you can see a mark, brush over it and Unblend fills it by estimate.</string>
     <string name="no_mark_body_video">Unblend looked for the marks it knows and for any mark that stays put while the video moves, and found none. A video shot without camera or scene movement can hide its mark this way. If you can see a mark, mark it by hand and Unblend fills it by estimate.</string>
@@ -224,7 +224,7 @@
 
     <!-- Progress and results -->
     <string name="removing_marks">Removing marks</string>
-    <string name="progress_note">Everything runs on this phone. You can leave this screen and come back.</string>
+    <string name="progress_note">Images are cleaned on this phone and never uploaded. You can leave this screen and come back.</string>
     <string name="status_removing">Removing</string>
     <string name="status_waiting">Waiting</string>
     <string name="status_skipped">Skipped, no known mark</string>
@@ -272,26 +272,21 @@
         <item quantity="other">Free saves start again at midnight. Your %d cleaned files stay here until then.</item>
     </plurals>
     <string name="unlock_pro">Unlock Pro</string>
-    <!-- US prices. Play Billing will show the local price for each plan once it is set up. -->
-    <string name="price_monthly" translatable="false">$1</string>
-    <string name="price_yearly" translatable="false">$7</string>
-    <!-- Lifetime is at its launch price; the regular price is shown next to it. -->
-    <string name="price_lifetime" translatable="false">$4.99</string>
-    <string name="price_lifetime_regular" translatable="false">$15</string>
     <string name="plan_monthly">Monthly</string>
     <string name="plan_monthly_detail">%1$s a month</string>
     <string name="plan_yearly">Yearly</string>
     <string name="plan_yearly_detail">%1$s a year, %2$d%% less than monthly</string>
     <string name="plan_yearly_detail_plain">%1$s a year</string>
     <string name="plan_lifetime">Lifetime</string>
-    <string name="plan_lifetime_launch_detail">%1$s once, launch price (normally %2$s). Not a subscription.</string>
-    <string name="plan_lifetime_launch_detail_plain">%1$s once, launch price. Not a subscription.</string>
+    <string name="plan_lifetime_launch_detail">%1$s once, launch price. Not a subscription.</string>
+    <string name="prices_loading">Loading prices…</string>
     <string name="unlock_pro_monthly">Unlock Pro for %1$s a month</string>
     <string name="unlock_pro_yearly">Unlock Pro for %1$s a year</string>
     <string name="unlock_pro_lifetime">Unlock Pro for %1$s</string>
-    <string name="pro_terms">No ads and no daily limit. Cancel a monthly or yearly plan any time in Google Play.</string>
+    <string name="pro_terms">Monthly and yearly plans renew automatically at the price shown until you cancel. You can cancel any time in Google Play.</string>
+    <string name="pro_terms_lifetime">Lifetime is a single payment. It does not renew.</string>
     <string name="pro_sheet_body">No ads and no daily limit on saves. Pick a plan.</string>
-    <string name="purchases_not_ready">Purchases aren’t set up in this build yet.</string>
+    <string name="purchases_not_ready">Pro is not available right now. Try again later.</string>
     <string name="ads_not_ready">Ads aren’t set up in this build yet.</string>
     <string name="pro_welcome">Welcome to Pro. No ads and no daily limit.</string>
     <string name="plan_not_available">This plan isn’t available right now. Try again later.</string>
@@ -324,11 +319,14 @@
     <string name="format_png" translatable="false">PNG</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="what_unblend_changes">What Unblend changes</string>
-    <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It doesn’t remove invisible watermarks, such as SynthID. A saved copy is a new file, so it doesn’t keep the original’s Content Credentials. Everything runs on this phone, and no image is uploaded.</string>
+    <string name="what_unblend_changes_body">Unblend removes the visible mark an AI app puts on an image. It doesn’t remove invisible watermarks, such as SynthID. A saved copy is a new file, so it doesn’t keep the original’s Content Credentials. Images are cleaned on this phone and never uploaded. Ads, purchases and usage stats use the internet. Use Unblend only on images and videos you made or have the right to edit.</string>
     <string name="unblend_pro">Unblend Pro</string>
     <string name="pro_row_body">No ads and no daily limit. From %1$s a month.</string>
+    <string name="pro_row_body_plain">No ads and no daily limit.</string>
     <string name="pro_active">Pro is active. No ads and no daily limit.</string>
     <string name="restore_purchase">Restore purchase</string>
+    <string name="manage_subscription">Manage subscription</string>
+    <string name="manage_subscription_detail">Change or cancel your plan in Google Play</string>
     <string name="about">About</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="terms_of_service">Terms of Service</string>

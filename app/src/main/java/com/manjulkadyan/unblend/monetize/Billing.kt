@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** A plan's price from Google Play: the text to show, the amount in micros and the ISO currency. */
+data class PlanPrice(val formatted: String, val micros: Long, val currency: String)
+
 /**
  * Pro subscriptions through RevenueCat. Pro is the "pro" entitlement. Without a RevenueCat key
  * in the build, [ready] is false and nobody is Pro (debug builds can still turn Pro on to test).
@@ -33,11 +36,17 @@ object Billing {
     private val _pro = MutableStateFlow(false)
     val pro: StateFlow<Boolean> = _pro.asStateFlow()
 
-    /** Local prices from Google Play, once the offering loads. Null until then. */
-    private val _prices = MutableStateFlow<Map<ProPlan, String>>(emptyMap())
-    val prices: StateFlow<Map<ProPlan, String>> = _prices.asStateFlow()
+    /** Local prices from Google Play, once the offering loads. Empty until then. */
+    private val _prices = MutableStateFlow<Map<ProPlan, PlanPrice>>(emptyMap())
+    val prices: StateFlow<Map<ProPlan, PlanPrice>> = _prices.asStateFlow()
+
+    /** The plan behind the active Pro entitlement. Null for free users and while it is unknown. */
+    private val _plan = MutableStateFlow<ProPlan?>(null)
+    val plan: StateFlow<ProPlan?> = _plan.asStateFlow()
 
     private var offering: Offering? = null
+    // The plan is matched against the offering, so it is matched again once the offering loads.
+    private var lastInfo: CustomerInfo? = null
 
     val ready: Boolean get() = Purchases.isConfigured
 
@@ -78,10 +87,12 @@ object Billing {
             offering = o
             if (o != null) {
                 _prices.value = buildMap {
-                    o.monthly?.let { put(ProPlan.MONTHLY, it.product.price.formatted) }
-                    o.annual?.let { put(ProPlan.YEARLY, it.product.price.formatted) }
-                    o.lifetime?.let { put(ProPlan.LIFETIME, it.product.price.formatted) }
+                    for (plan in ProPlan.entries) {
+                        val p = packageOf(plan)?.product?.price ?: continue
+                        put(plan, PlanPrice(p.formatted, p.amountMicros, p.currencyCode))
+                    }
                 }
+                lastInfo?.let(::apply)
             }
         }
     }
@@ -152,16 +163,28 @@ object Billing {
     }
 
     private fun apply(info: CustomerInfo) {
+        lastInfo = info
         val ent = info.entitlements.active[ENTITLEMENT]
-        val plan = ent?.productIdentifier?.let { id ->
-            ProPlan.entries.firstOrNull { packageOf(it)?.product?.id?.substringBefore(':') == id.substringBefore(':') }
-        }
-        setPro(ent != null, plan)
+        setPro(ent != null, ent?.let { planOf(it.productIdentifier, it.productPlanIdentifier) })
+    }
+
+    /**
+     * Matches an entitlement to a plan. Google Play subscription products have the ID
+     * "subscription:basePlan", so monthly and yearly can share one subscription. The full ID is
+     * matched first and the subscription ID alone after that.
+     */
+    private fun planOf(productId: String, basePlan: String?): ProPlan? {
+        val full = if (basePlan != null && ':' !in productId) "$productId:$basePlan" else productId
+        return ProPlan.entries.firstOrNull { packageOf(it)?.product?.id == full }
+            ?: ProPlan.entries.firstOrNull {
+                packageOf(it)?.product?.id?.substringBefore(':') == productId.substringBefore(':')
+            }
     }
 
     private fun setPro(v: Boolean, plan: ProPlan? = null) {
         prefs.pro = v
         _pro.value = v
+        _plan.value = if (v) plan else null
         Telemetry.setPro(v)
         Telemetry.userProperty("plan", if (!v) "none" else plan?.name?.lowercase() ?: "unknown")
     }

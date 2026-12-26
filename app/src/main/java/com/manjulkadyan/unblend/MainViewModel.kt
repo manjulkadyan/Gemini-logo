@@ -74,7 +74,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var editor by mutableStateOf<EditorState?>(null); private set
     var batch by mutableStateOf<BatchState?>(null); private set
     var saveSheet by mutableStateOf<SaveRequest?>(null); private set
-    var freeLimit by mutableStateOf<SaveRequest?>(null); private set
+    private var freeLimitState by mutableStateOf<SaveRequest?>(null)
+    /** The free-limit sheet. While it is open, no app open ad covers it. */
+    var freeLimit: SaveRequest?
+        get() = freeLimitState
+        private set(v) {
+            freeLimitState = v
+            Ads.freeLimitOpen = v != null
+        }
     var proSheet by mutableStateOf(false); private set
     /** Where the open paywall came from, sent with every paywall and purchase event. */
     private var paywallSource: String? = null
@@ -106,6 +113,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var pro by mutableStateOf(Billing.pro.value); private set
     /** Local prices from Google Play, when RevenueCat has loaded them. */
     var prices by mutableStateOf(Billing.prices.value); private set
+    /** The plan behind Pro. Null for free users and while RevenueCat has not said. */
+    var proPlan by mutableStateOf(Billing.plan.value); private set
+    /** False in a build without a RevenueCat key: nothing can be bought. */
+    val billingReady: Boolean get() = Billing.ready
     /** True while a purchase or a restore is running. */
     var billingBusy by mutableStateOf(false); private set
     /**
@@ -146,12 +157,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val screen: Screen get() = backStack.last()
 
+    /** Declared before init, which hands it to [WorkProgress]. */
+    private val workTimeout: () -> Unit = { onWorkTimeout() }
+
     init {
         refreshRecent()
         viewModelScope.launch { Billing.pro.collect { pro = it; refreshQuota(); if (it) onPendingPaid() } }
         Telemetry.userProperty("install_days_bucket", installDaysBucket())
         Telemetry.customKey("screen", "Home")
         viewModelScope.launch { Billing.prices.collect { prices = it } }
+        viewModelScope.launch { Billing.plan.collect { proPlan = it } }
+        WorkProgress.onTimeout = workTimeout
+    }
+
+    /**
+     * Android stopped the background service at its time limit. Stop the work the way the
+     * Stop button does: files already saved stay saved, and the screen shows where it ended.
+     */
+    private fun onWorkTimeout() {
+        if (batch?.running == true) stopBatch()
+        val e = editor
+        if (e != null && e.working && editorJob?.isActive == true && item(e.id)?.kind == Kind.VIDEO) {
+            editorJob?.cancel()
+            editor = e.copy(working = false, progress = null)
+            snack = Snack.RemoveFailed(item(e.id)?.name.orEmpty(), video = true)
+        }
+    }
+
+    /** Asks RevenueCat for Pro and prices again, for a paywall that opens before they load. */
+    fun refreshBilling() {
+        viewModelScope.launch { Billing.refresh() }
     }
 
     fun item(id: Long): Item? = items.firstOrNull { it.id == id }
@@ -1528,6 +1563,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (prefs.reviewAsked || prefs.totalExports < REVIEW_AFTER) return
         prefs.reviewAsked = true
         askReview = true
+        // The review card and a full-screen ad never come together.
+        askInterstitial = false
     }
 
     fun reviewShown() { askReview = false }
@@ -1573,6 +1610,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (rewardedEnabled) {
             Telemetry.event(Ev.REWARDED_OFFERED, "pending" to req.ids.size, "granted" to min(req.ids.size, savesPerAd))
             if (!rewardedAvailable) Telemetry.event(Ev.REWARDED_NOT_READY, "pending" to req.ids.size)
+            // Ask now if no ad is loaded, so the button turns on while the sheet is open.
+            Ads.preloadRewarded()
         }
     }
 
@@ -1663,7 +1702,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 snack = Snack.Message(R.string.debug_pro_on)
                 freeLimit?.let { req -> freeLimit = null; perform(req) }
             } else {
+                // The paywall hides the buy button in this case, so this is a fallback.
                 proSheet = false
+                paywallSource = null
+                if (freeLimit == null) Ads.suppressAppOpen = false
                 snack = Snack.Message(R.string.purchases_not_ready)
             }
             return
@@ -1724,6 +1766,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             billingBusy = false
             if (found == null) Telemetry.event(Ev.RESTORE_FAILED)
             else Telemetry.event(Ev.RESTORE_COMPLETED, "found" to found)
+            // A restore from the paywall closes it and finishes the save that was waiting.
+            if (found == true) {
+                closePaywalls()
+                freeLimit?.let { req -> freeLimit = null; perform(req) }
+            }
             snack = Snack.Message(
                 when (found) {
                     true -> R.string.pro_active
@@ -1802,6 +1849,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun chooseNaming(n: NamePref) { prefs.naming = n; naming = n }
 
     override fun onCleared() {
+        if (WorkProgress.onTimeout === workTimeout) WorkProgress.onTimeout = null
+        Ads.freeLimitOpen = false
         closeEditor()
     }
 
